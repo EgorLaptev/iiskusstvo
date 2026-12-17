@@ -120,7 +120,7 @@ main#content{padding-bottom:calc(clamp(64px,7vw,104px) + env(safe-area-inset-bot
 .order-name{font-size:15px;overflow-wrap:anywhere}
 .order li strong{font-size:14px;font-weight:600}
 .order li strong,.order-total strong{white-space:nowrap;font-variant-numeric:tabular-nums}
-.order aside{position:sticky;top:24px;padding:26px;background:#f7f6f4;border-radius:12px}
+.order aside{position:sticky;top:24px;padding:26px;background:white;border-radius:12px}
 .order-meta,.order-total{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
 .order-meta{font-size:14px;color:#625b54}
 .order-meta h2{margin:0;color:#252321;font-size:16px;font-weight:700}
@@ -149,18 +149,28 @@ main#content{padding-bottom:calc(clamp(64px,7vw,104px) + env(safe-area-inset-bot
 .order .order-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
 .order-name-field{display:grid;gap:6px;min-width:0;font-size:14px}
 .order-name-field input{width:100%;padding:10px 12px;border:1px solid #625b5470;border-radius:6px;background:white;color:inherit;font:inherit;font-size:16px}
-.order aside{position:static;padding:16px}
+.order aside{position:static;padding:14px 0 0;border-top:1px solid #25232120;border-radius:0}
 .order ul{margin-top:12px;gap:8px}
 .order-total{margin:12px 0}
 .order aside p.small{margin-top:8px}
 
-.order-confirmation{padding-top:22px}
+.order-confirmation{max-width:520px;margin-inline:auto;padding-top:22px;background:white}
 .order-confirmation h1{font:28px/1.2 Playfair,Georgia,serif;letter-spacing:-.02em;margin:0 0 8px}
 .order-confirmation p{color:#625b54;margin:0}
-.order-confirmation dl{display:grid;grid-template-columns:repeat(2,max-content);gap:clamp(20px,5vw,56px);margin:24px 0}
-.order-confirmation dt{color:#625b54;font-size:14px}
-.order-confirmation dd{margin:4px 0 0;font-size:17px;font-weight:700;font-variant-numeric:tabular-nums}
-.order-confirmation .button{margin-top:4px}
+.receipt-items{margin:20px 0;border-block:1px solid #25232120;padding:12px 0}
+.receipt-items h2{font-size:16px;margin:0 0 8px}
+.receipt-items ul{list-style:none;padding:0;margin:0;display:grid;gap:6px}
+.receipt-items li,.order-confirmation .receipt-total{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.receipt-items li{font-size:15px}
+.receipt-items li>span{min-width:0;overflow-wrap:anywhere}
+.receipt-items li strong,.receipt-total strong{white-space:nowrap;font-variant-numeric:tabular-nums}
+.receipt-qty{white-space:nowrap;font-size:13px;color:#625b54}
+.order-confirmation .receipt-total{margin-top:10px;padding-top:10px;border-top:1px solid #25232120;color:#252321;font-weight:700}
+.receipt-total strong{font-size:20px}
+.receipt-details{display:grid;gap:6px;margin:0 0 20px}
+.receipt-details>div{display:grid;grid-template-columns:clamp(110px,35vw,144px) minmax(0,1fr);align-items:baseline;gap:8px;font-size:14px}
+.receipt-details dt{color:#625b54}
+.receipt-details dd{margin:0;overflow-wrap:anywhere}
 @media(max-width:630px){
   .order-confirmation{padding-top:14px}
   .order-confirmation h1{font-size:23px}

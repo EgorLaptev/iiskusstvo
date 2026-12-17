@@ -49,7 +49,7 @@ if(lab.enabled){
 }
 const picks={interior:['I01','I21','I13','I07','I23','I03'],paintings:['P02','P21','P03','P11','P04','P08'],sculptures:['S06','S17','S09','S11','S16']};
 const key='sobranie.cart.v1', receiptKey='sobranie.receipt.v1';
-let cart=new Set(), section=homeSection, view=homeSection, observer, current=[], shown=0, product=null, receipt=null;
+let cart=new Set(), section=homeSection, view=homeSection, observer, current=[], shown=0, product=null, receipt=null, pendingRecipient=null;
 let lastCatalog={ paint:0, sculpt:0 };
 try{cart=new Set(JSON.parse(sessionStorage.getItem(key)||'[]').filter(id=>byId.has(id)));}catch{}
 const sync=()=>{try{sessionStorage.setItem(key,JSON.stringify([...cart]));}catch{}document.querySelector('#count').textContent=cart.size;};
@@ -235,18 +235,34 @@ function checkout(){
   </section>`;
 }
 function confirm(){
-  const catalog = catalogRoutes.includes(section) ? section : homeSection;
-  if (!receipt) {
-    main.innerHTML = `<section class="order-confirmation"><h1>Покупок пока нет</h1>
+  const catalog=catalogRoutes.includes(section)?section:homeSection;
+  // Name/address live only until the first confirmation render; never in the saved receipt.
+  const recipient=pendingRecipient;
+  pendingRecipient=null;
+  if (!receipt || !Number.isFinite(receipt.total)) {
+    main.innerHTML=`<section class="order-confirmation"><h1>Покупок пока нет</h1>
       <a class="button secondary" href="#${catalog}">Продолжить просмотр</a></section>`;
     return;
   }
-  main.innerHTML = `<section class="order-confirmation" aria-labelledby="confirmation-title">
+  const lines=Array.isArray(receipt.items)?receipt.items.filter(row=>row && typeof row.title==='string' && Number.isFinite(row.price)):[];
+  const method=receipt.fulfillment==='delivery'?'Доставка':receipt.fulfillment==='pickup'?'Самовывоз':'';
+  const date=new Date(Number.isFinite(receipt.completedAt)?receipt.completedAt:NaN);
+  const localTime=Number.isFinite(date.getTime())?`<time datetime="${date.toISOString()}">${esc(new Intl.DateTimeFormat('ru-RU',{dateStyle:'long',timeStyle:'short'}).format(date))}</time>`:'';
+  const row=(caption,value)=>`<div><dt>${caption}</dt><dd>${value}</dd></div>`;
+  main.innerHTML=`<section class="order-confirmation" aria-labelledby="confirmation-title">
     <h1 id="confirmation-title">Покупка завершена</h1>
-    <p>Деньги не списаны.</p>
-    ${receipt.fulfillment==='delivery' || receipt.fulfillment==='pickup' ? `<p>Способ получения: <strong>${receipt.fulfillment==='delivery'?'Доставка':'Самовывоз'}</strong></p>` : ''}
-    <dl><div><dt>Работ в заказе</dt><dd>${receipt.n}</dd></div>
-      <div><dt>Условная сумма</dt><dd>${money(receipt.total)}</dd></div></dl>
+    <p>Деньги не списаны. Реальной отправки не будет.</p>
+    <section class="receipt-items" aria-labelledby="receipt-items-title">
+      <h2 id="receipt-items-title">Ваш заказ</h2>
+      ${lines.length?`<ul>${lines.map(({title,price})=>`<li><span>${esc(title)} <span class="receipt-qty">× 1</span></span><strong>${money(price)}</strong></li>`).join('')}</ul>`:(Number.isInteger(receipt.n)?`<p>Работ в заказе: ${receipt.n}</p>`:'')}
+      <p class="receipt-total"><span>Итого</span><strong>${money(receipt.total)}</strong></p>
+    </section>
+    ${recipient?.name || method || localTime?`<dl class="receipt-details">
+      ${recipient?.name?row('Имя',esc(recipient.name)):''}
+      ${method?row('Способ получения',method):''}
+      ${method==='Доставка' && recipient?.address?row('Адрес доставки',esc(recipient.address)):''}
+      ${localTime?row('Дата и время',localTime):''}
+    </dl>`:''}
     <a class="button" href="#${catalog}">Продолжить просмотр</a>
   </section>`;
 }
@@ -255,6 +271,7 @@ function render(event){
   if(nextWork&&nextWork===location.hash)history.replaceState({...history.state,galleryBack:true},"");
   nextWork="";
   if(r==='content'){main.focus();return;}
+  if(r!=='done')pendingRecipient=null;
   const old=view, changed=r!==view||event===undefined;
   const catalogWas=catalogRoutes.includes(old);
   if(catalogWas&&old!==r)lastCatalog[old]=window.scrollY;
@@ -335,10 +352,19 @@ main.addEventListener('submit', event => {
     address.reportValidity();
     return;
   }
+  const ordered=items();
+  pendingRecipient={name:name.value.trim(), address:fulfillment==='delivery'?address.value.trim():''};
   form.reset();
-  receipt = {n: cart.size, total: total(), fulfillment};
+  msg('');
+  receipt={
+    n:ordered.length,
+    items:ordered.map(({title,price})=>({title,price})),
+    total:total(),
+    fulfillment,
+    completedAt:Date.now()
+  };
   try { sessionStorage.setItem(receiptKey, JSON.stringify(receipt)); } catch {}
-  lab.finish(items(), receipt.total);
+  lab.finish(ordered, receipt.total);
   cart.clear();
   sync();
   go('done');
