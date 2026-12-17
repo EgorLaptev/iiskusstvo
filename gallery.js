@@ -41,16 +41,24 @@ for(const [index,w] of works.entries()){
   if(w.type==='sculptures')w.d=9+i%22;
 }
 const byId=new Map(works.map(w=>[w.id,w]));
-const catalogRoutes=['paintings','sculptures','interior'];
+const homeSection=lab.enabled?'paintings':'interior';
+const catalogRoutes=lab.enabled?['paintings','interior','sculptures']:['interior','sculptures'];
+if(lab.enabled){
+  document.querySelector('.brand').href='#paintings';
+  catalogNav.insertAdjacentHTML('afterbegin','<a href="#paintings">Картины</a>');
+}
 const picks={interior:['I01','I21','I13','I07','I23','I03'],paintings:['P02','P21','P03','P11','P04','P08'],sculptures:['S06','S17','S09','S11','S16']};
 const key='sobranie.cart.v1', receiptKey='sobranie.receipt.v1';
-let cart=new Set(), section='paintings', view='paintings', observer, current=[], shown=0, product=null, receipt=null;
+let cart=new Set(), section=homeSection, view=homeSection, observer, current=[], shown=0, product=null, receipt=null;
 let lastCatalog={ paint:0, sculpt:0 };
 try{cart=new Set(JSON.parse(sessionStorage.getItem(key)||'[]').filter(id=>byId.has(id)));}catch{}
 const sync=()=>{try{sessionStorage.setItem(key,JSON.stringify([...cart]));}catch{}document.querySelector('#count').textContent=cart.size;};
 const items=()=>[...cart].map(id=>byId.get(id));
 const total=()=>items().reduce((n,w)=>n+w.price,0);
-const route=()=>location.hash.slice(1)||'paintings';
+const route=()=>{
+  const hash=location.hash.slice(1);
+  return !hash||(!lab.enabled&&hash==='paintings')?homeSection:hash;
+};
 function go(s){if(route()===s)render();else location.hash=s;}
 try{receipt=JSON.parse(sessionStorage.getItem(receiptKey)||'null');}catch{}
 const msg=s=>{document.querySelector('#announce').textContent=s;};
@@ -153,7 +161,7 @@ function basket(){
 }
 function checkout(){
   if(!cart.size){
-    main.innerHTML='<section class="order-state"><h1>Корзина пуста</h1><p>Выберите работы для оформления покупки.</p><a class="button" href="#paintings">К картинам</a></section>';
+    main.innerHTML=`<section class="order-state"><h1>Корзина пуста</h1><p>Выберите работы для оформления покупки.</p><a class="button" href="#${homeSection}">В каталог</a></section>`;
     return;
   }
   const rows=items().map(w=>`<li>
@@ -179,7 +187,7 @@ function checkout(){
   </section>`;
 }
 function confirm(){
-  const catalog = section === "interior" ? "paintings" : section;
+  const catalog = catalogRoutes.includes(section) ? section : homeSection;
   if (!receipt) {
     main.innerHTML = `<section class="order-confirmation"><h1>Покупок пока нет</h1>
       <a class="button secondary" href="#${catalog}">Продолжить просмотр</a></section>`;
