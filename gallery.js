@@ -155,10 +155,43 @@ function workActions(w){
 function detail(w){
   if(!w){main.innerHTML=br()+'<h1 class="heading">Работа не найдена</h1>';return;}
   const description=typeof productDescriptions==='undefined'?null:productDescriptions[w.id];
-  main.innerHTML=`${br()}<article class="detail"><div class="product-image">${img(w,'detail')}</div><div><p class="small">${esc(w.kind)}</p><h1 class="heading">${esc(w.title)}</h1>${description?`<p class="product-description">${esc(description)}</p>`:''}<dl class="facts"><dt>Техника</dt><dd>${esc(w.medium)}</dd><dt>Размеры</dt><dd>${w.w} × ${w.h}${w.d?' × '+w.d:''} см <span class="small">(${w.d?'Ш × В × Г':'Ш × В'})</span></dd></dl><p class="small">Оригинальное изображение создано для учебной галереи. Указанные размеры и цена используются только в демонстрации.</p><p class="detail-price">${money(w.price)}</p><div class="group" id="work-actions">${workActions(w)}</div></div></article>${related(w)}`;
+  main.innerHTML=`${br()}<article class="detail"><div class="product-image">${img(w,'detail')}</div><div><p class="small">${esc(w.kind)}</p><h1 class="heading">${esc(w.title)}</h1>${description?`<p class="product-description">${esc(description)}</p>`:''}<dl class="facts"><dt>Техника</dt><dd>${esc(w.medium)}</dd><dt>Размеры</dt><dd>${w.w} × ${w.h}${w.d?' × '+w.d:''} см <span class="small">(${w.d?'Ш × В × Г':'Ш × В'})</span></dd></dl><p class="small">Создано для учебной галереи</p><p class="detail-price">${money(w.price)}</p><div class="group" id="work-actions">${workActions(w)}</div></div></article>${related(w)}`;
 }
 function basket(){
-  main.innerHTML=`<section class="basket"><h1>Корзина</h1>${cart.size?`<div class="cart-grid"><div>${items().map(w=>`<div class="cart-item">${img(w)}<div><a href="#work/${w.id}"><strong>${esc(w.title)}</strong></a><span class="small">${money(w.price)}</span></div><button class="text-button" data-remove="${w.id}" aria-label="Удалить «${esc(w.title)}»">Удалить</button></div>`).join('')}</div><div class="summary"><p class="detail-price">Итого <strong>${money(total())}</strong></p><p class="small">Ничего не списывается. Доставки не будет.</p><a class="button" href="#checkout">Перейти к оформлению</a></div></div>`:`<p class="empty-note">Здесь пока нет работ.</p>`}</section>`;
+  main.innerHTML=`<section class="basket"><h1>Корзина</h1>${cart.size?`<div class="cart-grid"><div>${items().map(w=>`<div class="cart-item">${img(w)}<div><a href="#work/${w.id}"><strong>${esc(w.title)}</strong></a><span class="small">${money(w.price)}</span></div><button class="text-button" data-remove="${w.id}" aria-label="Удалить «${esc(w.title)}»">Удалить</button></div>`).join('')}</div><div class="summary"><p class="detail-price">Итого <strong>${money(total())}</strong></p><p class="small">Учебная покупка без оплаты и отправки.</p><a class="button" href="#checkout">Перейти к оформлению</a></div></div>`:`<p class="empty-note">Здесь пока нет работ.</p>`}</section>`;
+}
+const demoAddresses = [
+  {address:'Набережная, 12', x:23, y:35},
+  {address:'Садовая улица, 8', x:50, y:65},
+  {address:'Площадь Мастерских, 3', x:81, y:37}
+];
+function demoMap(){
+  const pins=demoAddresses.map(({address,x,y},i)=>`<button class="delivery-pin" type="button" data-address-pin="${i}" style="--pin-x:${x}%;--pin-y:${y}%" aria-label="${esc(address)}" aria-pressed="false" title="${esc(address)}"><span aria-hidden="true">${i+1}</span></button>`).join('');
+  return `<div class="delivery-map" role="group" aria-label="Демонстрационная карта">
+    <svg viewBox="0 0 400 180" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+      <path fill="#f3f0e9" d="M0 0h400v180H0z"/>
+      <path fill="#dbe8e6" d="M0 0h53c20 37 15 73-3 100C35 123 31 149 42 180H0z"/>
+      <path fill="#dfe8d8" d="M119 86h55v47h-55zM290 93h57v42h-57zM257 15h43v30h-43z"/>
+      <path fill="none" stroke="#dedbd1" stroke-width="2" d="M75 26h326M60 152h340M139 0v180M230 0v180M365 0v180"/>
+      <path fill="none" stroke="#fff" stroke-width="7" d="M83 0q20 63-14 120-17 33-10 60M91 58h309M75 112h325M190 0v180M275 0v180M321 0v180"/>
+      <path fill="none" stroke="#fff" stroke-width="4" d="M0 121h68M112 0v180M60 170h340"/>
+    </svg>
+    ${pins}
+  </div>`;
+}
+function refreshAddress(form){
+  const address=form.querySelector('#checkout-address');
+  if(!address) return;
+  const delivery=form.elements.namedItem('fulfillment').value==='delivery';
+  form.querySelector('#delivery-fields').hidden=!delivery;
+  address.disabled=!delivery;
+  address.required=delivery;
+  address.setCustomValidity(delivery && address.value && !address.value.trim() ? 'Укажите адрес доставки.' : '');
+  const cleaned=address.value.trim().toLocaleLowerCase('ru');
+  for(const pin of form.querySelectorAll('[data-address-pin]')){
+    const match=delivery && cleaned===demoAddresses[Number(pin.dataset.addressPin)].address.toLocaleLowerCase('ru');
+    pin.setAttribute('aria-pressed',String(match));
+  }
 }
 function checkout(){
   if(!cart.size){
@@ -177,12 +210,26 @@ function checkout(){
         <input type="text" name="name" required maxlength="100" autocomplete="off" aria-describedby="order-name-note">
         <span class="small" id="order-name-note">Можно указать вымышленное имя.</span>
       </label>
+      <fieldset class="order-fulfillment">
+        <legend>Способ получения</legend>
+        <div class="fulfillment-options">
+          <label><input type="radio" name="fulfillment" value="pickup" checked> Самовывоз</label>
+          <label><input type="radio" name="fulfillment" value="delivery"> Доставка</label>
+        </div>
+      </fieldset>
+      <section id="delivery-fields" class="delivery-fields" aria-label="Адрес доставки" hidden>
+        <label class="order-name-field" for="checkout-address">Адрес доставки
+          <input type="text" id="checkout-address" maxlength="160" autocomplete="off" disabled aria-describedby="delivery-note" placeholder="Например, Садовая улица, 8">
+        </label>
+        <p id="delivery-note" class="small">Введите вымышленный адрес или выберите точку на карте.</p>
+        ${demoMap()}
+      </section>
       <aside aria-label="Итог покупки">
         <div class="order-meta"><h2>Ваш заказ</h2><a href="#cart">Изменить</a></div>
         <ul aria-label="Выбранные работы">${rows}</ul>
         <p class="order-total">Итого <strong>${money(total())}</strong></p>
         <button type="submit" class="button">Завершить без оплаты</button>
-        <p class="small">Это учебная покупка. Деньги не спишутся, доставки не будет.</p>
+        <p class="small">Это учебная покупка. Оплаты и реальной отправки не будет.</p>
       </aside>
     </form>
   </section>`;
@@ -197,6 +244,7 @@ function confirm(){
   main.innerHTML = `<section class="order-confirmation" aria-labelledby="confirmation-title">
     <h1 id="confirmation-title">Покупка завершена</h1>
     <p>Деньги не списаны.</p>
+    ${receipt.fulfillment==='delivery' || receipt.fulfillment==='pickup' ? `<p>Способ получения: <strong>${receipt.fulfillment==='delivery'?'Доставка':'Самовывоз'}</strong></p>` : ''}
     <dl><div><dt>Работ в заказе</dt><dd>${receipt.n}</dd></div>
       <div><dt>Условная сумма</dt><dd>${money(receipt.total)}</dd></div></dl>
     <a class="button" href="#${catalog}">Продолжить просмотр</a>
@@ -248,10 +296,25 @@ document.addEventListener('click',e=>{
     case 'start':lab.start();cart.clear();sync();lab.signal('catalog_view',{section});observer?.disconnect();observer=null;catalog();main.focus();break;
   }
 });
+main.addEventListener('change', event => {
+  const field=event.target;
+  if (field.matches('#checkout-form input[name="fulfillment"]')) refreshAddress(field.form);
+});
+main.addEventListener('click', event => {
+  const pin=event.target.closest('#checkout-form [data-address-pin]');
+  if (!pin) return;
+  const field=pin.form.querySelector('#checkout-address');
+  if (field.disabled) return;
+  field.value=demoAddresses[Number(pin.dataset.addressPin)].address;
+  refreshAddress(pin.form);
+  msg('Выбран адрес: '+field.value);
+});
 main.addEventListener('input', event => {
-  const name = event.target;
-  if (name.matches('#checkout-form input[type="text"]')) {
-    name.setCustomValidity(name.value.trim() ? '' : 'Укажите имя.');
+  const field=event.target;
+  if (field.matches('#checkout-form input[name="name"]')) {
+    field.setCustomValidity(field.value.trim() ? '' : 'Укажите имя.');
+  } else if (field.matches('#checkout-address')) {
+    refreshAddress(field.form);
   }
 });
 main.addEventListener('submit', event => {
@@ -265,8 +328,15 @@ main.addEventListener('submit', event => {
     name.reportValidity();
     return;
   }
+  const fulfillment=form.elements.namedItem('fulfillment').value==='delivery'?'delivery':'pickup';
+  const address=form.querySelector('#checkout-address');
+  if (fulfillment==='delivery' && !address.value.trim()){
+    address.setCustomValidity('Укажите адрес доставки.');
+    address.reportValidity();
+    return;
+  }
   form.reset();
-  receipt = {n: cart.size, total: total()};
+  receipt = {n: cart.size, total: total(), fulfillment};
   try { sessionStorage.setItem(receiptKey, JSON.stringify(receipt)); } catch {}
   lab.finish(items(), receipt.total);
   cart.clear();
