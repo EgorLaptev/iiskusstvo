@@ -1,0 +1,269 @@
+(() => {
+'use strict';
+const main=document.querySelector('main'), lab=window.sobranieLab;
+const menuToggle=document.querySelector('.category-toggle'), catalogNav=document.querySelector('#catalog-nav');
+const setCategoryMenu=open=>{
+  menuToggle.setAttribute('aria-expanded',String(open));
+  menuToggle.setAttribute('aria-label',open?'Закрыть меню':'Открыть меню');
+};
+const categoryMenuOpen=()=>menuToggle.getAttribute('aria-expanded')==='true';
+menuToggle.addEventListener('click',()=>setCategoryMenu(!categoryMenuOpen()));
+catalogNav.addEventListener('click',e=>{if(e.target.closest('a')){if(categoryMenuOpen())menuToggle.focus({preventScroll:true});setCategoryMenu(false);}});
+document.addEventListener('pointerdown',e=>{
+  if(categoryMenuOpen()&&!menuToggle.contains(e.target)&&!catalogNav.contains(e.target))setCategoryMenu(false);
+});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&categoryMenuOpen()){setCategoryMenu(false);menuToggle.focus({preventScroll:true});}
+});
+window.matchMedia('(max-width:980px)').addEventListener('change',()=>setCategoryMenu(false));
+const esc = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=n=>n.toLocaleString('ru-RU')+' ₽';
+const specs={P02:[50,70],P21:[63,72],P03:[70,80],P04:[72,45],P08:[45,45]};
+const qualifying={P12:[32,39,7400],P19:[39,45,8800],P28:[40,45,9000]};
+const styles={
+ 'Импрессионизм':'P02 P04 P05 P11 P12 P13 P14 P15 P16 P19 P22 P24 P27 P30',
+ 'Реализм':'P07 P08 P17 P21 P25 P26 P29',
+ 'Экспрессионизм':'P06 P09 P20',
+ 'Абстракционизм':'P03 P10 P18 P23 P28',
+ 'Биоморфизм':'S01 S02 S05 S08 S09 S12 S13 S14 S15 S16',
+ 'Геометрическая абстракция':'S03 S04 S06 S07 S11 S17 S19',
+ 'Минимализм':'S10 S18',
+ 'Фигуративизм':'S20'
+};
+for(const [index,w] of works.entries()){
+  if(w.type==='interior')continue;
+  const i=index+1; // Preserve original catalog dimensions after removing the first work.
+  w.style=Object.keys(styles).find(k=>styles[k].split(' ').includes(w.id));
+  w.author='GPT Image';
+  w.type=w.id[0]==='P'?'paintings':'sculptures';
+  [w.w,w.h]=specs[w.id]||[w.type==='paintings'?41+i%41:25+i%26,32+i%39];
+  if(qualifying[w.id])[w.w,w.h,w.price]=qualifying[w.id];
+  if(w.type==='sculptures')w.d=9+i%22;
+}
+const byId=new Map(works.map(w=>[w.id,w]));
+const catalogRoutes=['paintings','sculptures','interior'];
+const picks={interior:['I01','I21','I13','I07','I23','I03'],paintings:['P02','P21','P03','P11','P04','P08'],sculptures:['S06','S17','S09','S11','S16']};
+const key='sobranie.cart.v1', receiptKey='sobranie.receipt.v1';
+let cart=new Set(), section='paintings', view='paintings', observer, current=[], shown=0, product=null, receipt=null;
+let lastCatalog={ paint:0, sculpt:0 };
+try{cart=new Set(JSON.parse(sessionStorage.getItem(key)||'[]').filter(id=>byId.has(id)));}catch{}
+const sync=()=>{try{sessionStorage.setItem(key,JSON.stringify([...cart]));}catch{}document.querySelector('#count').textContent=cart.size;};
+const items=()=>[...cart].map(id=>byId.get(id));
+const total=()=>items().reduce((n,w)=>n+w.price,0);
+const route=()=>location.hash.slice(1)||'paintings';
+function go(s){if(route()===s)render();else location.hash=s;}
+try{receipt=JSON.parse(sessionStorage.getItem(receiptKey)||'null');}catch{}
+const msg=s=>{document.querySelector('#announce').textContent=s;};
+const cap=(w,link)=>`<div class="caption"><div><h2 title="${esc(w.title)}">${link?`<a href="#work/${w.id}">${esc(w.title)}</a>`:esc(w.title)}</h2><p class="medium" title="${esc(w.medium)}">${esc(w.kind)} · ${esc(w.medium)}</p></div><p class="price">${money(w.price)}</p></div>`;
+const loader=document.querySelector('#art-loader');
+const finishLoading=()=>loader.classList.add('finished');
+setTimeout(finishLoading,3500);
+window.addEventListener('hashchange',finishLoading,{once:true});
+let mediaObserver;
+const visibleObserver='IntersectionObserver' in window?new IntersectionObserver(entries=>{
+ for(const entry of entries)if(entry.isIntersecting){
+   visibleObserver.unobserve(entry.target);
+   entry.target.classList.add('ready');
+ }
+},{threshold:0.08}):null;
+function fetchSharp(node){
+ const id=node.dataset.media, [w,h,sizes]=imageData[id], full='assets/'+id+'.webp';
+ const sharp=new Image();sharp.className='sharp';sharp.alt='';sharp.setAttribute('aria-hidden','true');sharp.decoding='async';
+ const reveal=()=>{
+   if(!sharp.naturalWidth||!node.isConnected)return;
+   node.append(sharp);finishLoading();
+   if(visibleObserver&&node.dataset.mode==='card')visibleObserver.observe(node);
+   else node.classList.add('ready');
+ };
+ sharp.onerror=finishLoading;
+ sharp.onload=()=>sharp.decode().then(reveal,reveal);
+ if(node.dataset.mode==='zoom'){sharp.src=full;return;}
+ const width=Math.max(1,Math.ceil(node.getBoundingClientRect().width));
+ const dpr=Math.max(1,window.devicePixelRatio||1);
+ const cap=node.dataset.mode==='detail'?1.8:1.5;
+ const desired=width*Math.min(dpr,cap);
+ const candidate=sizes.find(n=>n>=desired)||sizes.at(-1);
+ sharp.src='assets/render-v3/'+id+'-'+candidate+'.webp';
+}
+function watch(root){
+ if('IntersectionObserver' in window&&!mediaObserver)mediaObserver=new IntersectionObserver(entries=>{
+   for(const e of entries)if(e.isIntersecting){mediaObserver.unobserve(e.target);fetchSharp(e.target);}
+ },{rootMargin:'150px'});
+ for(const el of root.querySelectorAll('[data-media]:not([data-watch])')){
+   el.dataset.watch='1';
+   if(mediaObserver&&el.dataset.mode!=='zoom')mediaObserver.observe(el);else fetchSharp(el);
+ }
+}
+const img=(v,mode='card')=>{
+ const [x,y,,tiny]=imageData[v.id];
+ return `<span class="media" role="img" aria-label="${esc(v.title)}" style="--art-ratio:${x}/${y}" data-media="${v.id}" data-mode="${mode}"><img class="placeholder" aria-hidden="true" alt="" width="${x}" height="${y}" src="data:image/webp;base64,${tiny}"></span>`;
+};
+
+let nextWork='';
+main.addEventListener('click',e=>{
+  if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.defaultPrevented)return;
+  const link=e.target.closest('a');
+  if(!link)return;
+  if(link.hash.startsWith('#work/')&&link.hash!==location.hash)nextWork=link.hash;
+  if(link.classList.contains('back')&&view.startsWith('work/')&&history.state?.galleryBack){
+    e.preventDefault();
+    history.back();
+  }
+});
+const br=(target=section)=>`<a class="back" href="#${target}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3 5 8l5 5"/></svg>Назад</a>`;
+const workCard=w=>`<article><a class="work-link art" href="#work/${w.id}" aria-label="Открыть работу «${esc(w.title)}»">${img(w)}</a>${cap(w,true)}</article>`;
+function batch(){
+  const target=document.querySelector('#gallery');
+  if(!target)return;
+  target.insertAdjacentHTML('beforeend',current.slice(shown,shown+12).map(workCard).join(''));
+  watch(target);shown=Math.min(shown+12,current.length);
+  if(shown>=current.length){observer?.disconnect();const b=document.querySelector('#load');if(b)b.hidden=true;}
+}
+function setActive(){
+  for(const a of document.querySelectorAll('nav a'))if(a.hash==='#'+section)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
+}
+function catalog(){
+  const pref=picks[section], base=works.filter(w=>w.type===section);
+  current=[...pref.map(id=>byId.get(id)).filter(Boolean),...base.filter(w=>!pref.includes(w.id))];
+  main.innerHTML='<div id="gallery" class="gallery"></div><div id="more" aria-hidden="true"></div><button hidden id="load" class="button secondary" data-act="load">Показать ещё</button>';
+  if(lab.enabled&&!lab.started())main.insertAdjacentHTML('afterbegin','<section class="lab"><strong>Учебная сессия ЛР‑3</strong><p>Найдите одну картину шириной не более 40 см за не более 9 000 ₽. Завершите учебную покупку без оплаты.</p><button class="button" data-act="start">Начать задание</button></section>');
+  shown=0;
+  if('IntersectionObserver' in window)observer=new IntersectionObserver(list=>{if(list.some(e=>e.isIntersecting))batch();},{rootMargin:'320px'});
+  batch();
+  if(shown<current.length){if(observer)observer.observe(document.querySelector('#more'));else document.querySelector('#load').hidden=false;}
+}
+function related(w){
+  const score=v=>2*Number(v.style===w.style)+Number(v.medium===w.medium);
+  const matches=works.filter(v=>v.id!==w.id&&v.type===w.type)
+    .sort((a,b)=>score(b)-score(a)||Math.abs(a.price-w.price)-Math.abs(b.price-w.price))
+    .slice(0,4);
+  return matches.length?`<section class="related" aria-labelledby="related-title"><h2 id="related-title">Похожие работы</h2><div class="gallery">${matches.map(workCard).join('')}</div></section>`:'';
+}
+function workActions(w){
+  return cart.has(w.id)
+    ? '<a class="button secondary" href="#cart">В корзине</a><button type="button" class="text-button" data-act="remove-work">Убрать из корзины</button>'
+    : '<button type="button" class="button" data-act="add">Добавить в корзину</button>';
+}
+function detail(w){
+  if(!w){main.innerHTML=br()+'<h1 class="heading">Работа не найдена</h1>';return;}
+  main.innerHTML=`${br()}<article class="detail"><div class="product-image">${img(w,'detail')}</div><div><p class="small">${esc(w.kind)}</p><h1 class="heading">${esc(w.title)}</h1><dl class="facts"><dt>Техника</dt><dd>${esc(w.medium)}</dd><dt>Размеры</dt><dd>${w.w} × ${w.h}${w.d?' × '+w.d:''} см <span class="small">(${w.d?'Ш × В × Г':'Ш × В'})</span></dd></dl><p class="small">Оригинальное изображение создано для учебной галереи. Указанные размеры и цена используются только в демонстрации.</p><p class="detail-price">${money(w.price)}</p><div class="group" id="work-actions">${workActions(w)}</div></div></article>${related(w)}`;
+}
+function basket(){
+  main.innerHTML=`<section class="basket"><h1>Корзина</h1>${cart.size?`<div class="cart-grid"><div>${items().map(w=>`<div class="cart-item">${img(w)}<div><a href="#work/${w.id}"><strong>${esc(w.title)}</strong></a><span class="small">${money(w.price)}</span></div><button class="text-button" data-remove="${w.id}" aria-label="Удалить «${esc(w.title)}»">Удалить</button></div>`).join('')}</div><div class="summary"><p class="detail-price">Итого <strong>${money(total())}</strong></p><p class="small">Ничего не списывается. Доставки не будет.</p><a class="button" href="#checkout">Перейти к оформлению</a></div></div>`:`<p class="empty-note">Здесь пока нет работ.</p>`}</section>`;
+}
+function checkout(){
+  if(!cart.size){
+    main.innerHTML='<section class="order-state"><h1>Корзина пуста</h1><p>Выберите работы для оформления покупки.</p><a class="button" href="#paintings">К картинам</a></section>';
+    return;
+  }
+  const rows=items().map(w=>`<li>
+    <a class="order-name" href="#work/${w.id}">${esc(w.title)}</a>
+    <strong>${money(w.price)}</strong>
+  </li>`).join('');
+  main.innerHTML=`<section class="order">
+    ${br('cart')}
+    <h1>Оформление покупки</h1>
+    <form class="order-grid" id="checkout-form" autocomplete="off">
+      <label class="order-name-field">Имя
+        <input type="text" name="name" required maxlength="100" autocomplete="off" aria-describedby="order-name-note">
+        <span class="small" id="order-name-note">Можно указать вымышленное имя.</span>
+      </label>
+      <aside aria-label="Итог покупки">
+        <div class="order-meta"><h2>Ваш заказ</h2><a href="#cart">Изменить</a></div>
+        <ul aria-label="Выбранные работы">${rows}</ul>
+        <p class="order-total">Итого <strong>${money(total())}</strong></p>
+        <button type="submit" class="button">Завершить без оплаты</button>
+        <p class="small">Это учебная покупка. Деньги не спишутся, доставки не будет.</p>
+      </aside>
+    </form>
+  </section>`;
+}
+function confirm(){
+  const catalog = section === "interior" ? "paintings" : section;
+  if (!receipt) {
+    main.innerHTML = `<section class="order-confirmation"><h1>Покупок пока нет</h1>
+      <a class="button secondary" href="#${catalog}">Продолжить просмотр</a></section>`;
+    return;
+  }
+  main.innerHTML = `<section class="order-confirmation" aria-labelledby="confirmation-title">
+    <h1 id="confirmation-title">Покупка завершена</h1>
+    <p>Деньги не списаны.</p>
+    <dl><div><dt>Работ в заказе</dt><dd>${receipt.n}</dd></div>
+      <div><dt>Условная сумма</dt><dd>${money(receipt.total)}</dd></div></dl>
+    <a class="button" href="#${catalog}">Продолжить просмотр</a>
+  </section>`;
+}
+function render(event){
+  const r=route();
+  if(nextWork&&nextWork===location.hash)history.replaceState({...history.state,galleryBack:true},"");
+  nextWork="";
+  if(r==='content'){main.focus();return;}
+  const old=view, changed=r!==view||event===undefined;
+  const catalogWas=catalogRoutes.includes(old);
+  if(catalogWas&&old!==r)lastCatalog[old]=window.scrollY;
+  mediaObserver?.disconnect();visibleObserver?.disconnect();
+  observer?.disconnect();observer=null;view=r;
+  if(catalogRoutes.includes(r)){
+    section=r;catalog();if(changed)lab.signal('catalog_view',{section});
+  }else if(r.startsWith('work/')){
+    product=byId.get(r.split('/')[1]);if(product)section=product.type;
+    detail(product);if(product&&changed)lab.signal('artwork_open',{artwork_id:product.id});
+  }else if(r==='cart'){basket();if(changed)lab.signal('cart_check',{items:cart.size,total_rub:total()});}
+  else if(r==='checkout'){checkout();if(changed&&cart.size)lab.signal('checkout_start',{items:cart.size,total_rub:total()});}
+  else if(r==='done'){confirm();}
+  else{main.innerHTML=br()+'<h1 class="heading">Страница не найдена</h1>';}
+  setActive();sync();
+  if(event){main.focus({preventScroll:true});window.scrollTo(0,catalogRoutes.includes(r)?(lastCatalog[r]||0):0);}
+  watch(main);
+  if(!main.querySelector(".media"))finishLoading();
+  document.title=(r.startsWith('work/')&&product?product.title+' · ':'')+'ИИскусство';
+}
+document.addEventListener('click',e=>{
+  const rem=e.target.closest('[data-remove]');if(rem){cart.delete(rem.dataset.remove);sync();basket();watch(main);main.querySelector('h1')?.setAttribute('tabindex','-1');main.querySelector('h1')?.focus();msg('Работа удалена');return;}
+  const b=e.target.closest('[data-act]');if(!b)return;
+  switch(b.dataset.act){
+    case 'add':
+    case 'remove-work': {
+      if(!product||!view.startsWith('work/'))break;
+      const adding=b.dataset.act==='add';
+      if(adding)cart.add(product.id);else cart.delete(product.id);
+      sync();
+      if(adding)lab.signal('cart_add',{artwork_id:product.id,total_rub:total()});
+      const actions=document.querySelector('#work-actions');
+      actions.innerHTML=workActions(product);
+      actions.firstElementChild.focus({preventScroll:true});
+      msg(adding?'Работа в корзине':'Работа удалена из корзины');
+      break;
+    }
+    case 'load':batch();break;
+    case 'start':lab.start();cart.clear();sync();lab.signal('catalog_view',{section});observer?.disconnect();observer=null;catalog();main.focus();break;
+  }
+});
+main.addEventListener('input', event => {
+  const name = event.target;
+  if (name.matches('#checkout-form input[type="text"]')) {
+    name.setCustomValidity(name.value.trim() ? '' : 'Укажите имя.');
+  }
+});
+main.addEventListener('submit', event => {
+  const form = event.target;
+  if (form.id !== 'checkout-form') return;
+  event.preventDefault();
+  if (view !== 'checkout' || !cart.size) return;
+  const name = form.elements.namedItem('name');
+  if (!name.value.trim()) {
+    name.setCustomValidity('Укажите имя.');
+    name.reportValidity();
+    return;
+  }
+  form.reset();
+  receipt = {n: cart.size, total: total()};
+  try { sessionStorage.setItem(receiptKey, JSON.stringify(receipt)); } catch {}
+  lab.finish(items(), receipt.total);
+  cart.clear();
+  sync();
+  go('done');
+});
+window.addEventListener('hashchange',render);
+sync();render();
+})();
