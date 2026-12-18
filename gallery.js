@@ -47,7 +47,9 @@ function groupOf(w){
 const visibleWorks=works.filter(w=>w.type==='interior'||w.type==='sculptures');
 const present=new Set(visibleWorks.map(groupOf));
 const picks=['I01','I21','I13','I07','I23','I03'];
-let catalogFilter='all';
+const modelLabel='GPT Image 2.6 Sunburst';
+const authorFilterFor=w=>w.author==='GPT Image'?'gpt-image':'';
+let catalogFilter='all', authorFilter='all';
 const key='sobranie.cart.v1', receiptKey='sobranie.receipt.v1';
 let cart=new Set(), section=homeSection, view=homeSection, observer, current=[], shown=0, product=null, receipt=null, pendingRecipient=null;
 let lastCatalog={ paint:0, sculpt:0 };
@@ -129,11 +131,14 @@ function batch(){
   if(shown>=current.length){observer?.disconnect();const b=document.querySelector('#load');if(b)b.hidden=true;}
 }
 function catalog(){
-  const base=catalogFilter==='all'?visibleWorks:visibleWorks.filter(w=>groupOf(w)===catalogFilter);
+  const base=visibleWorks.filter(w=>(catalogFilter==='all'||groupOf(w)===catalogFilter)
+    &&(authorFilter==='all'||authorFilterFor(w)===authorFilter));
   const preferred=picks.filter(id=>base.some(w=>w.id===id));
   current=[...preferred.map(id=>byId.get(id)),...base.filter(w=>!preferred.includes(w.id))];
-  const options=filters.filter(([key])=>key==='all'||present.has(key));
-  const controls=`<div class="catalog-filter" role="group" aria-label="Фильтр по типу">${options.map(([key,label])=>`<button type="button" aria-pressed="${catalogFilter===key}" data-catalog-filter="${key}">${label}</button>`).join('')}</div>`;
+  const options=filters.filter(([key])=>key==='all'||present.has(key))
+    .map(([key,label])=>[key,key==='all'?'Все типы':label]);
+  const select=(label,key,items,selected)=>`<label class="catalog-field"><span>${label}</span><select data-catalog-dropdown="${key}">${items.map(([value,name])=>`<option value="${value}" ${value===selected?'selected':''}>${esc(name)}</option>`).join('')}</select></label>`;
+  const controls=`<div class="catalog-filter" role="group" aria-label="Фильтры каталога">${select('Тип','type',options,catalogFilter)}${select('Авторство','author',[['all','Все авторы'],['gpt-image',modelLabel]],authorFilter)}</div>`;
   main.innerHTML=controls+'<div id="gallery" class="gallery"></div><div id="more" aria-hidden="true"></div><button hidden id="load" class="button secondary" data-act="load">Показать ещё</button>';
   if(section===homeSection)main.insertAdjacentHTML('afterbegin','<section class="lab" aria-label="Учебное задание"><strong>Учебная сессия ЛР‑3</strong><p>Представьте, что вам нужно зеркало для дома. Найдите на сайте одно зеркало, которое вам нравится, и оформите учебный заказ. Платить ничего не нужно.</p></section>');
   shown=0;
@@ -295,22 +300,20 @@ function render(event){
   if(!main.querySelector(".media"))finishLoading();
   document.title=(r.startsWith('work/')&&product?product.title+' · ':'')+'ИИскусство';
 }
+main.addEventListener('change',e=>{
+  const input=e.target.closest('[data-catalog-dropdown]');
+  if(!input)return;
+  const key=input.dataset.catalogDropdown;
+  if(key==='type'&&filters.some(([v])=>v===input.value))catalogFilter=input.value;
+  else if(key==='author'&&['all','gpt-image'].includes(input.value))authorFilter=input.value;
+  else return;
+  mediaObserver?.disconnect();visibleObserver?.disconnect();
+  observer?.disconnect();observer=null;catalog();
+  main.querySelector(`[data-catalog-dropdown="${key}"]`)?.focus({preventScroll:true});
+  msg('Товаров в каталоге: '+current.length);
+  lab.signal('filters_apply',{filter:catalogFilter,author_filter:authorFilter});
+});
 document.addEventListener('click',e=>{
-  const pick=e.target.closest('[data-catalog-filter]');
-  if(pick){
-    const value=pick.dataset.catalogFilter;
-    if(value===catalogFilter)return;
-    const bar=pick.parentElement, scrollX=bar.scrollLeft;
-    catalogFilter=value;
-    mediaObserver?.disconnect();visibleObserver?.disconnect();
-    observer?.disconnect();observer=null;catalog();
-    const next=main.querySelector(`[data-catalog-filter="${catalogFilter}"]`);
-    next.parentElement.scrollLeft=scrollX;
-    next.focus({preventScroll:true});
-    msg('Товаров в каталоге: '+current.length);
-    lab.signal('filters_apply',{filter:catalogFilter});
-    return;
-  }
   const rem=e.target.closest('[data-remove]');if(rem){cart.delete(rem.dataset.remove);sync();basket();watch(main);main.querySelector('h1')?.setAttribute('tabindex','-1');main.querySelector('h1')?.focus();msg('Работа удалена');return;}
   const b=e.target.closest('[data-act]');if(!b)return;
   switch(b.dataset.act){
