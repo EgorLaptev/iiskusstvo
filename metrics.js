@@ -8,7 +8,11 @@
   const counter = 115183147;
   const goals = new Map([
     ['scenario_start', 'lab3_scenario_start'],
+    ['catalog_view', 'lab3_category_view'],
+    ['artwork_open', 'lab3_product_open'],
+    ['cart_add', 'lab3_cart_add'],
     ['cart_check', 'lab3_cart_open'],
+    ['checkout_start', 'lab3_checkout_start'],
     ['scenario_success', 'lab3_scenario_success']
   ]);
   if (metrica) {
@@ -46,7 +50,9 @@
     });
     persist();
     if (metrica && goals.has(name)) {
-      try { window.ym(counter, 'reachGoal', goals.get(name)); } catch {}
+      const section = name === 'catalog_view' && ['interior', 'sculptures', 'paintings'].includes(properties.section)
+        ? {section: properties.section} : undefined;
+      try { window.ym(counter, 'reachGoal', goals.get(name), section); } catch {}
     }
   }
   const id = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2,'0')).join('');
