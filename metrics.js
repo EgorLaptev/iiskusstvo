@@ -6,6 +6,11 @@
     || location.hostname === 'sobranie-gallery-lab.largeoatmeal8.chatgpt.site';
   const metrica = prod && new URLSearchParams(location.search).get('qa') !== '1';
   const counter = 115183147;
+  const reportUrl = new URL(location.pathname, location.origin);
+  // One common Telegram share link, never an agent/QA label.
+  if (new URLSearchParams(location.search).get('utm_source') === 'telegram') {
+    reportUrl.searchParams.set('utm_source', 'telegram');
+  }
   const goals = new Map([
     ['scenario_start', 'lab3_scenario_start'],
     ['catalog_view', 'lab3_category_view'],
@@ -24,7 +29,7 @@
     document.head.appendChild(tag);
     window.ym(counter, 'init', {
       webvisor:false, clickmap:false, trackLinks:false, accurateTrackBounce:false, ecommerce:false,
-      url: location.origin + location.pathname
+      url: reportUrl.href
     });
   }
   const key = 'sobranie.lab3-mirror.attempt.v1';
