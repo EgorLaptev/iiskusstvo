@@ -220,3 +220,9 @@ header.frame .tools{grid-column:2;justify-self:end}
 .catalog-filter button[aria-pressed=true]{background:#eeebe6;color:#24201d}
 .catalog-filter button:focus-visible{outline:2px solid #6b5343;outline-offset:1px}
 @media(max-width:630px){.catalog-filter{margin-bottom:10px;gap:3px}.catalog-filter button{padding-inline:10px}.catalog-filter::after{content:'';flex:0 0 3px}}
+
+/* On wide layouts pin the detail image to the left without stretching it. */
+@media(min-width:981px){
+  .detail{grid-template-columns:minmax(0,.427fr) minmax(0,.573fr)}
+  .detail .product-image .media{width:min(100%,calc(590px * var(--art-ratio)));margin-inline:0 auto;max-height:none}
+}

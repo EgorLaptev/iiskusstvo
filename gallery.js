@@ -83,13 +83,14 @@ function fetchSharp(node){
    if(visibleObserver&&node.dataset.mode==='card')visibleObserver.observe(node);
    else node.classList.add('ready');
  };
- sharp.onerror=finishLoading;
+ sharp.onerror=()=>{if(node.dataset.mode==='detail'&&sharp.getAttribute('src')!==full){sharp.src=full;return;}finishLoading();};
  sharp.onload=()=>sharp.decode().then(reveal,reveal);
  if(node.dataset.mode==='zoom'){sharp.src=full;return;}
  const width=Math.max(1,Math.ceil(node.getBoundingClientRect().width));
  const dpr=Math.max(1,window.devicePixelRatio||1);
  const cap=node.dataset.mode==='detail'?1.8:1.5;
- const desired=width*Math.min(dpr,cap);
+ const wideDetail=node.dataset.mode==='detail'&&window.matchMedia('(min-width:981px)').matches;
+ const desired=width*(wideDetail?Math.min(2,Math.max(1.35,dpr)):Math.min(dpr,cap));
  const candidate=sizes.find(n=>n>=desired)||sizes.at(-1);
  sharp.src='assets/render-v3/'+id+'-'+candidate+'.webp';
 }
