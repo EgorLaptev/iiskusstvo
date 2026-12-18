@@ -35,7 +35,9 @@
   }
   const key = 'sobranie.lab3-ladder.attempt.v1';
   const version = 'lab3-ladder-v1';
-  const builtIn = new Set(['catalog_view', 'filters_apply', 'artwork_open', 'cart_add', 'cart_check', 'checkout_start']);
+  const builtIn = new Set(['catalog_view', 'filters_apply', 'catalog_search', 'artwork_open', 'cart_add', 'cart_check', 'checkout_start']);
+  const catalogTypes = new Set(['all','seating','tables','storage','lighting','mirrors','sculptures','vases','decor']);
+  const catalogAuthors = new Set(['all','gpt-image']);
   let run = null;
   if (enabled) {
     try {
@@ -54,9 +56,24 @@
       event:name, attempt_id:run.id, seq:run.events.length+1, elapsed_ms:elapsed(), ...properties
     });
     persist();
-    if (metrica && goals.has(name)) {
+    if (!metrica) return;
+    if (name === 'filters_apply') {
+      try { window.ym(counter, 'params', {lab3_catalog:{filter:{[properties.dimension]:properties.value}}}); } catch {}
+    } else if (name === 'catalog_search') {
+      try { window.ym(counter, 'params', {lab3_catalog:{search:{[properties.query_label]:String(properties.result_count)}}}); } catch {}
+    } else if (goals.has(name)) {
       const params = {scenario:version};
       if (name === 'catalog_view' && ['interior', 'sculptures', 'paintings'].includes(properties.section)) params.section = properties.section;
+      if (name === 'artwork_open') {
+        if (/^[IPS]\d{2,3}$/.test(properties.artwork_id)) params.artwork_id=properties.artwork_id;
+        const prior=run.events.filter(e=>(e.event==='filters_apply' && (e.dimension==='type'||e.dimension==='author'))||e.event==='catalog_search');
+        const priorFilter=prior.slice().reverse().find(e=>e.event==='filters_apply' && e.dimension==='type' && catalogTypes.has(e.value));
+        const first=prior[0]?.event;
+        params.catalog_path=first==='filters_apply'
+          ? (prior.some(e=>e.event==='catalog_search')?'filter_then_search':'filter')
+          : first==='catalog_search'?(prior.some(e=>e.event==='filters_apply')?'search_then_filter':'search'):'neither';
+        if(priorFilter)params.last_type_filter=priorFilter.value;
+      }
       try { window.ym(counter, 'reachGoal', goals.get(name), params); } catch {}
     }
   }
@@ -71,7 +88,15 @@
       emit('scenario_start');
     },
     signal(name, p) {
-      if (enabled && run && !run.finished && builtIn.has(name)) emit(name,p);
+      if (!enabled || !run || run.finished || !builtIn.has(name)) return;
+      if (name==='filters_apply') {
+        const {dimension,value}=p||{};
+        if ((dimension==='type' && catalogTypes.has(value)) || (dimension==='author' && catalogAuthors.has(value))) emit(name,{dimension,value});
+      } else if (name==='catalog_search') {
+        if (typeof p?.query_label==='string' && /^[а-я ]{2,48}$/.test(p.query_label) && Number.isInteger(p.result_count) && p.result_count>=0 && p.result_count<=1000) {
+          emit(name,{query_label:p.query_label,result_count:p.result_count});
+        }
+      } else emit(name,p);
     },
     finish(items,total) {
       if (!enabled || !run || run.finished) return;

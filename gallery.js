@@ -143,8 +143,27 @@ function batch(){
   if(shown>=current.length){observer?.disconnect();const b=document.querySelector('#load');if(b)b.hidden=true;}
 }
 const searchIcon='<svg aria-hidden="true" width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round"><circle cx="8.5" cy="8.5" r="5.25"/><path d="m12.25 12.25 3.75 3.75"/></svg>';
-let catalogQuery='', catalogSearchOpen=false;
+let catalogQuery='', catalogSearchOpen=false, searchTimer, lastSearchKey='';
 const searchKey=value=>value.toLocaleLowerCase('ru').replace(/ё/g,'е').trim();
+// Report only normalized words from the public catalog or generic search aliases, never arbitrary input.
+const analyticsWords=new Set([
+  ...visibleWorks.flatMap(w=>searchKey(w.title+' '+w.kind+' '+w.medium).match(/[а-я]{2,}/g)||[]),
+  'лестницы','лестницу','лесенка','лесенку','стремянка','перекладины','крючки',
+  'вешалку','вешалки','вешало','одежды','прихожая','прихожей','прихожую','стойка','напольная','напольную'
+]);
+function analyticsQuery(query){
+  const words=query.split(/\s+/);
+  return words.length<=5 && query.length<=48 && words.every(word=>analyticsWords.has(word))
+    ? words.join(' ') : 'другой запрос';
+}
+
+function logCatalogSearch(){
+  window.clearTimeout(searchTimer);
+  const query=searchKey(catalogQuery);
+  if(!query||query===lastSearchKey)return;
+  lastSearchKey=query;
+  lab.signal('catalog_search',{query_label:analyticsQuery(query),result_count:current.length});
+}
 function catalogResults(){
   const target=main.querySelector('#gallery');
   if(!target)return;
@@ -187,6 +206,7 @@ function toggleCatalogSearch(open){
   trigger.setAttribute('aria-expanded',String(open));
   if(open)field.focus({preventScroll:true});
   else{
+    logCatalogSearch();lastSearchKey='';
     if(catalogQuery){catalogQuery='';field.value='';catalogResults();}
     trigger.focus({preventScroll:true});
   }
@@ -196,8 +216,14 @@ main.addEventListener('input',e=>{
   catalogQuery=e.target.value;
   catalogResults();
   msg('Товаров в каталоге: '+current.length);
+  window.clearTimeout(searchTimer);
+  if(!searchKey(catalogQuery)){lastSearchKey='';return;}
+  if(!e.isComposing)searchTimer=window.setTimeout(logCatalogSearch,600);
 });
-main.addEventListener('submit',e=>{if(e.target.id==='catalog-search-form')e.preventDefault();});
+main.addEventListener('compositionend',e=>{
+  if(e.target.id==='catalog-search-input'){window.clearTimeout(searchTimer);searchTimer=window.setTimeout(logCatalogSearch,600);}
+});
+main.addEventListener('submit',e=>{if(e.target.id==='catalog-search-form'){e.preventDefault();logCatalogSearch();}});
 
 function related(w){
   const score=v=>2*Number(v.style===w.style)+Number(v.medium===w.medium);
@@ -339,7 +365,7 @@ function render(event){
   if(r!=='done')pendingRecipient=null;
   const old=view, changed=r!==view||event===undefined;
   const catalogWas=catalogRoutes.includes(old);
-  if(catalogWas&&old!==r)lastCatalog[old]=window.scrollY;
+  if(catalogWas&&old!==r){logCatalogSearch();lastCatalog[old]=window.scrollY;}
   mediaObserver?.disconnect();visibleObserver?.disconnect();
   observer?.disconnect();observer=null;view=r;
   if(catalogRoutes.includes(r)){
@@ -362,6 +388,7 @@ main.addEventListener('change',e=>{
   const input=e.target.closest('[data-catalog-dropdown]');
   if(!input)return;
   const key=input.dataset.catalogDropdown,value=input.value;
+  logCatalogSearch();
   if(key==='type'&&filters.some(([v])=>v===value))catalogFilter=value;
   else if(key==='author'&&['all','gpt-image'].includes(value))authorFilter=value;
   else return;
@@ -371,7 +398,7 @@ main.addEventListener('change',e=>{
   writeFilterUrl();
   catalogResults();
   msg('Товаров в каталоге: '+current.length);
-  lab.signal('filters_apply',{filter:catalogFilter,author_filter:authorFilter});
+  lab.signal('filters_apply',{dimension:key,value});
 });
 document.addEventListener('pointerdown',()=>main.classList.remove('filter-keyboard'));
 document.addEventListener('keydown',e=>{
