@@ -1,6 +1,28 @@
 (() => {
   'use strict';
   const enabled = new URLSearchParams(location.search).get('lab') === '1';
+  // Production visits are counted; manual QA can explicitly opt out.
+  const prod = (location.hostname === 'egorlaptev.github.io' && location.pathname.startsWith('/iiskusstvo/'))
+    || location.hostname === 'sobranie-gallery-lab.largeoatmeal8.chatgpt.site';
+  const metrica = prod && new URLSearchParams(location.search).get('qa') !== '1';
+  const counter = 115183147;
+  const goals = new Map([
+    ['scenario_start', 'lab3_scenario_start'],
+    ['cart_check', 'lab3_cart_open'],
+    ['scenario_success', 'lab3_scenario_success']
+  ]);
+  if (metrica) {
+    window.ym = window.ym || function () { (window.ym.a ||= []).push(arguments); };
+    window.ym.l = Date.now();
+    const tag = document.createElement('script');
+    tag.async = true;
+    tag.src = 'https://mc.yandex.ru/metrika/tag.js?id=' + counter;
+    document.head.appendChild(tag);
+    window.ym(counter, 'init', {
+      webvisor:false, clickmap:false, trackLinks:false, accurateTrackBounce:false, ecommerce:false,
+      url: location.origin + location.pathname
+    });
+  }
   const key = 'sobranie.qa.attempt.v1';
   const version = 'lab3-v1';
   const limitMs = 300000;
@@ -23,6 +45,9 @@
       event:name, attempt_id:run.id, seq:run.events.length+1, elapsed_ms:elapsed(), ...properties
     });
     persist();
+    if (metrica && goals.has(name)) {
+      try { window.ym(counter, 'reachGoal', goals.get(name)); } catch {}
+    }
   }
   const id = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2,'0')).join('');
   const attempt = {
