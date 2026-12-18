@@ -139,7 +139,9 @@ function catalog(){
     .map(([key,label])=>[key,key==='all'?'Все типы':label]);
   const select=(label,key,items,selected)=>{
     const value=items.find(([v])=>v===selected)?.[1]||items[0][1];
-    return `<label class="catalog-field"><span class="catalog-value" aria-hidden="true">${esc(value)}</span><svg aria-hidden="true" width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="m3.5 6 4.5 4.5L12.5 6" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg><select aria-label="${esc(label)}" data-catalog-dropdown="${key}">${items.map(([v,name])=>`<option value="${v}" ${v===selected?'selected':''}>${esc(name)}</option>`).join('')}</select></label>`;
+    const visible=`<span class="catalog-value" aria-hidden="true">${esc(value)}</span><svg aria-hidden="true" width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="m3.5 6 4.5 4.5L12.5 6" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    return `<label class="catalog-field catalog-desktop">${visible}<select aria-label="${esc(label)}" data-catalog-dropdown="${key}">${items.map(([v,name])=>`<option value="${v}" ${v===selected?'selected':''}>${esc(name)}</option>`).join('')}</select></label>
+    <details class="catalog-touch" data-touch-filter="${key}"><summary class="catalog-field" aria-label="${esc(label)}: ${esc(value)}">${visible}</summary><div class="catalog-touch-options" role="group" aria-label="${esc(label)}">${items.map(([v,name])=>`<button type="button" aria-pressed="${v===selected}" data-touch-option="${v}">${esc(name)}</button>`).join('')}</div></details>`;
   };
   const controls=`<div class="catalog-filter" role="group" aria-label="Фильтры каталога">${select('Тип','type',options,catalogFilter)}${select('Авторство','author',[['all','Все авторы'],['gpt-image',modelLabel]],authorFilter)}</div>`;
   main.innerHTML=controls+'<div id="gallery" class="gallery"></div><div id="more" aria-hidden="true"></div><button hidden id="load" class="button secondary" data-act="load">Показать ещё</button>';
@@ -303,20 +305,46 @@ function render(event){
   if(!main.querySelector(".media"))finishLoading();
   document.title=(r.startsWith('work/')&&product?product.title+' · ':'')+'ИИскусство';
 }
-main.addEventListener('change',e=>{
-  const input=e.target.closest('[data-catalog-dropdown]');
-  if(!input)return;
-  const key=input.dataset.catalogDropdown;
-  if(key==='type'&&filters.some(([v])=>v===input.value))catalogFilter=input.value;
-  else if(key==='author'&&['all','gpt-image'].includes(input.value))authorFilter=input.value;
+function applyCatalogFilter(key,value,focusSelector){
+  if(key==='type'&&filters.some(([v])=>v===value))catalogFilter=value;
+  else if(key==='author'&&['all','gpt-image'].includes(value))authorFilter=value;
   else return;
   mediaObserver?.disconnect();visibleObserver?.disconnect();
   observer?.disconnect();observer=null;catalog();
-  main.querySelector(`[data-catalog-dropdown="${key}"]`)?.focus({preventScroll:true});
+  if(focusSelector)main.querySelector(focusSelector)?.focus({preventScroll:true});
   msg('Товаров в каталоге: '+current.length);
   lab.signal('filters_apply',{filter:catalogFilter,author_filter:authorFilter});
+}
+main.addEventListener('change',e=>{
+  const input=e.target.closest('[data-catalog-dropdown]');
+  if(input)applyCatalogFilter(input.dataset.catalogDropdown,input.value,`[data-catalog-dropdown="${input.dataset.catalogDropdown}"]`);
 });
+function closeTouchFilters(except=null){
+  for(const menu of main.querySelectorAll('.catalog-touch[open]'))if(menu!==except)menu.open=false;
+}
+document.addEventListener('pointerdown',e=>{
+  main.classList.remove('filter-keyboard');
+  closeTouchFilters(e.target.closest('.catalog-touch'));
+});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Tab')main.classList.add('filter-keyboard');
+  if(e.key==='Escape'){
+    const menu=main.querySelector('.catalog-touch[open]');
+    if(menu){e.preventDefault();menu.open=false;menu.querySelector('summary').focus({preventScroll:true});}
+  }
+});
+main.addEventListener('toggle',e=>{
+  if(e.target.matches?.('.catalog-touch[open]'))closeTouchFilters(e.target);
+},true);
 document.addEventListener('click',e=>{
+  const choice=e.target.closest('[data-touch-option]');
+  if(choice){
+    const menu=choice.closest('.catalog-touch'), key=menu.dataset.touchFilter;
+    menu.open=false;
+    const keyboard=e.detail===0;
+    applyCatalogFilter(key,choice.dataset.touchOption,keyboard?`[data-touch-filter="${key}"] summary`:null);
+    return;
+  }
   const rem=e.target.closest('[data-remove]');if(rem){cart.delete(rem.dataset.remove);sync();basket();watch(main);main.querySelector('h1')?.setAttribute('tabindex','-1');main.querySelector('h1')?.focus();msg('Работа удалена');return;}
   const b=e.target.closest('[data-act]');if(!b)return;
   switch(b.dataset.act){
