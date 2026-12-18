@@ -210,3 +210,13 @@ main#content:focus{outline:none}
 .delivery-pin{position:absolute;left:var(--pin-x);top:var(--pin-y);transform:translate(-50%,-50%);display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:transparent;color:#783029;cursor:pointer;font:700 14px/1 Manrope,sans-serif}
 .delivery-pin span{display:grid;place-items:center;width:30px;height:30px;border:1px solid #8b352d;border-radius:50%;background:white;box-shadow:0 1px 3px #24160828}
 .delivery-pin[aria-pressed="true"] span{background:#783029;color:white}
+
+/* One catalog: lightweight type filters; no sorting or competing header navigation. */
+header.frame{display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:12px}
+header.frame .tools{grid-column:2;justify-self:end}
+.catalog-filter{display:flex;align-items:center;gap:6px;overflow-x:auto;margin:8px 0 16px;padding:3px 2px 6px;scrollbar-width:thin;scrollbar-color:#d6d2cd transparent;max-width:100%}
+.catalog-filter button{font:inherit;font-size:13px;font-weight:400;line-height:1.15;flex:none;min-height:44px;padding:0 13px;border:0;border-radius:4px;background:transparent;color:#4e4843;white-space:nowrap;cursor:pointer}
+.catalog-filter button:hover{background:#f7f5f2;color:#27221f}
+.catalog-filter button[aria-pressed=true]{background:#eeebe6;color:#24201d}
+.catalog-filter button:focus-visible{outline:2px solid #6b5343;outline-offset:1px}
+@media(max-width:630px){.catalog-filter{margin-bottom:10px;gap:3px}.catalog-filter button{padding-inline:10px}.catalog-filter::after{content:'';flex:0 0 3px}}

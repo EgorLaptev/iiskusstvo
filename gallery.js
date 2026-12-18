@@ -1,21 +1,6 @@
 (() => {
 'use strict';
 const main=document.querySelector('main'), lab=window.sobranieLab;
-const menuToggle=document.querySelector('.category-toggle'), catalogNav=document.querySelector('#catalog-nav');
-const setCategoryMenu=open=>{
-  menuToggle.setAttribute('aria-expanded',String(open));
-  menuToggle.setAttribute('aria-label',open?'Закрыть меню':'Открыть меню');
-};
-const categoryMenuOpen=()=>menuToggle.getAttribute('aria-expanded')==='true';
-menuToggle.addEventListener('click',()=>setCategoryMenu(!categoryMenuOpen()));
-catalogNav.addEventListener('click',e=>{if(e.target.closest('a')){if(categoryMenuOpen())menuToggle.focus({preventScroll:true});setCategoryMenu(false);}});
-document.addEventListener('pointerdown',e=>{
-  if(categoryMenuOpen()&&!menuToggle.contains(e.target)&&!catalogNav.contains(e.target))setCategoryMenu(false);
-});
-document.addEventListener('keydown',e=>{
-  if(e.key==='Escape'&&categoryMenuOpen()){setCategoryMenu(false);menuToggle.focus({preventScroll:true});}
-});
-window.matchMedia('(max-width:980px)').addEventListener('change',()=>setCategoryMenu(false));
 const esc = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>n.toLocaleString('ru-RU')+' ₽';
 const specs={P02:[50,70],P21:[63,72],P03:[70,80],P04:[72,45],P08:[45,45]};
@@ -42,8 +27,27 @@ for(const [index,w] of works.entries()){
 }
 const byId=new Map(works.map(w=>[w.id,w]));
 const homeSection='interior';
-const catalogRoutes=['interior','sculptures'];
-const picks={interior:['I01','I21','I13','I07','I23','I03'],paintings:['P02','P21','P03','P11','P04','P08'],sculptures:['S06','S17','S09','S11','S16']};
+const catalogRoutes=['interior'];
+const filters=[
+ ['all','Все'],['seating','Диваны и стулья'],['tables','Столы и консоли'],
+ ['storage','Хранение'],['lighting','Свет'],['mirrors','Зеркала'],
+ ['sculptures','Скульптуры'],['vases','Вазы'],['decor','Декор']
+];
+function groupOf(w){
+ const k=w.kind.toLowerCase();
+ if(/ваз/u.test(k))return 'vases';
+ if(w.type==='sculptures')return 'sculptures';
+ if(/зеркало/u.test(k))return 'mirrors';
+ if(/торшер|светильник|лампа/u.test(k))return 'lighting';
+ if(/кресло|диван|стул|табурет|пуф|кушетка|скамья|шезлонг/u.test(k))return 'seating';
+ if(/стол|консоль|тележка/u.test(k))return 'tables';
+ if(/шкаф|буфет|стеллаж|тумба|комод|витрина|вешалка|журнальница/u.test(k))return 'storage';
+ return 'decor';
+}
+const visibleWorks=works.filter(w=>w.type==='interior'||w.type==='sculptures');
+const present=new Set(visibleWorks.map(groupOf));
+const picks=['I01','I21','I13','I07','I23','I03'];
+let catalogFilter='all';
 const key='sobranie.cart.v1', receiptKey='sobranie.receipt.v1';
 let cart=new Set(), section=homeSection, view=homeSection, observer, current=[], shown=0, product=null, receipt=null, pendingRecipient=null;
 let lastCatalog={ paint:0, sculpt:0 };
@@ -53,7 +57,7 @@ const items=()=>[...cart].map(id=>byId.get(id));
 const total=()=>items().reduce((n,w)=>n+w.price,0);
 const route=()=>{
   const hash=location.hash.slice(1);
-  return !hash||hash==='paintings'?homeSection:hash;
+  return !hash||hash==='paintings'||hash==='sculptures'?homeSection:hash;
 };
 function go(s){if(route()===s)render();else location.hash=s;}
 try{receipt=JSON.parse(sessionStorage.getItem(receiptKey)||'null');}catch{}
@@ -123,13 +127,13 @@ function batch(){
   watch(target);shown=Math.min(shown+12,current.length);
   if(shown>=current.length){observer?.disconnect();const b=document.querySelector('#load');if(b)b.hidden=true;}
 }
-function setActive(){
-  for(const a of document.querySelectorAll('nav a'))if(a.hash==='#'+section)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
-}
 function catalog(){
-  const pref=picks[section], base=works.filter(w=>w.type===section);
-  current=[...pref.map(id=>byId.get(id)).filter(Boolean),...base.filter(w=>!pref.includes(w.id))];
-  main.innerHTML='<div id="gallery" class="gallery"></div><div id="more" aria-hidden="true"></div><button hidden id="load" class="button secondary" data-act="load">Показать ещё</button>';
+  const base=catalogFilter==='all'?visibleWorks:visibleWorks.filter(w=>groupOf(w)===catalogFilter);
+  const preferred=picks.filter(id=>base.some(w=>w.id===id));
+  current=[...preferred.map(id=>byId.get(id)),...base.filter(w=>!preferred.includes(w.id))];
+  const options=filters.filter(([key])=>key==='all'||present.has(key));
+  const controls=`<div class="catalog-filter" role="group" aria-label="Фильтр по типу">${options.map(([key,label])=>`<button type="button" aria-pressed="${catalogFilter===key}" data-catalog-filter="${key}">${label}</button>`).join('')}</div>`;
+  main.innerHTML=controls+'<div id="gallery" class="gallery"></div><div id="more" aria-hidden="true"></div><button hidden id="load" class="button secondary" data-act="load">Показать ещё</button>';
   if(section===homeSection)main.insertAdjacentHTML('afterbegin','<section class="lab" aria-label="Учебное задание"><strong>Учебная сессия ЛР‑3</strong><p>Представьте, что вам нужно зеркало для дома. Найдите на сайте одно зеркало, которое вам нравится, и оформите учебный заказ. Платить ничего не нужно.</p></section>');
   shown=0;
   if('IntersectionObserver' in window)observer=new IntersectionObserver(list=>{if(list.some(e=>e.isIntersecting))batch();},{rootMargin:'320px'});
@@ -263,6 +267,8 @@ function confirm(){
   </section>`;
 }
 function render(event){
+  const legacySculptures=location.hash==='#sculptures';
+  if(legacySculptures){catalogFilter='sculptures';history.replaceState(history.state,'','#interior');}
   const r=route();
   if(nextWork&&nextWork===location.hash)history.replaceState({...history.state,galleryBack:true},"");
   nextWork="";
@@ -276,19 +282,34 @@ function render(event){
   if(catalogRoutes.includes(r)){
     section=r;catalog();if(changed)lab.signal('catalog_view',{section});
   }else if(r.startsWith('work/')){
-    product=byId.get(r.split('/')[1]);if(product)section=product.type;
+    product=byId.get(r.split('/')[1]);if(product)section=homeSection;
     detail(product);if(product&&changed)lab.signal('artwork_open',{artwork_id:product.id});
   }else if(r==='cart'){basket();if(changed)lab.signal('cart_check',{items:cart.size,total_rub:total()});}
   else if(r==='checkout'){checkout();if(changed&&cart.size)lab.signal('checkout_start',{items:cart.size,total_rub:total()});}
   else if(r==='done'){confirm();}
   else{main.innerHTML=br()+'<h1 class="heading">Страница не найдена</h1>';}
-  setActive();sync();
+  sync();
   if(event){main.focus({preventScroll:true});window.scrollTo(0,catalogRoutes.includes(r)?(lastCatalog[r]||0):0);}
   watch(main);
   if(!main.querySelector(".media"))finishLoading();
   document.title=(r.startsWith('work/')&&product?product.title+' · ':'')+'ИИскусство';
 }
 document.addEventListener('click',e=>{
+  const pick=e.target.closest('[data-catalog-filter]');
+  if(pick){
+    const value=pick.dataset.catalogFilter;
+    if(value===catalogFilter)return;
+    const bar=pick.parentElement, scrollX=bar.scrollLeft;
+    catalogFilter=value;
+    mediaObserver?.disconnect();visibleObserver?.disconnect();
+    observer?.disconnect();observer=null;catalog();
+    const next=main.querySelector(`[data-catalog-filter="${catalogFilter}"]`);
+    next.parentElement.scrollLeft=scrollX;
+    next.focus({preventScroll:true});
+    msg('Товаров в каталоге: '+current.length);
+    lab.signal('filters_apply',{filter:catalogFilter});
+    return;
+  }
   const rem=e.target.closest('[data-remove]');if(rem){cart.delete(rem.dataset.remove);sync();basket();watch(main);main.querySelector('h1')?.setAttribute('tabindex','-1');main.querySelector('h1')?.focus();msg('Работа удалена');return;}
   const b=e.target.closest('[data-act]');if(!b)return;
   switch(b.dataset.act){
