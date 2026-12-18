@@ -325,7 +325,7 @@ function confirm(){
     </dl>`:''}
     <div class="receipt-actions">
       <a class="button" href="#${catalog}">Продолжить просмотр</a>
-      <a class="button secondary" href="https://www.youtube.com/watch?v=dQw4w9WgXcQ" target="_blank" rel="noopener noreferrer">Скачать чек</a>
+      <a class="button secondary" data-receipt-link href="https://www.youtube.com/watch?v=dQw4w9WgXcQ" target="_blank" rel="noopener noreferrer">Скачать чек</a>
     </div>
   </section>`;
 }
@@ -381,6 +381,7 @@ document.addEventListener('keydown',e=>{
   }
 });
 document.addEventListener('click',e=>{
+  if(view==='done'&&e.target.closest('[data-receipt-link]')){lab.receiptClick();return;}
   const search=e.target.closest('[data-cat-search]');
   if(search){toggleCatalogSearch(search.dataset.catSearch==='open');return;}
   const rem=e.target.closest('[data-remove]');if(rem){cart.delete(rem.dataset.remove);sync();basket();watch(main);main.querySelector('h1')?.setAttribute('tabindex','-1');main.querySelector('h1')?.focus();msg('Работа удалена');return;}

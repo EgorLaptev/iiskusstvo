@@ -18,7 +18,8 @@
     ['cart_add', 'lab3_cart_add'],
     ['cart_check', 'lab3_cart_open'],
     ['checkout_start', 'lab3_checkout_start'],
-    ['scenario_success', 'lab3_scenario_success']
+    ['scenario_success', 'lab3_scenario_success'],
+    ['receipt_link', 'lab3_receipt_link']
   ]);
   if (metrica) {
     window.ym = window.ym || function () { (window.ym.a ||= []).push(arguments); };
@@ -80,6 +81,9 @@
       if (matching) emit('scenario_success',{artwork_id:item.id,total_rub:total});
       run.finished = true;
       persist();
+    },
+    receiptClick() {
+      if (enabled && run) emit('receipt_link');
     },
     snapshot() {
       if (!enabled || !run) return null;
