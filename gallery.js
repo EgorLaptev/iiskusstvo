@@ -25,7 +25,9 @@ for(const [index,w] of works.entries()){
   if(qualifying[w.id])[w.w,w.h,w.price]=qualifying[w.id];
   if(w.type==='sculptures')w.d=9+i%22;
 }
-const byId=new Map(works.map(w=>[w.id,w]));
+const hiddenWorks=new Set(['S04','S07','S09']);
+const availableWorks=works.filter(w=>!hiddenWorks.has(w.id));
+const byId=new Map(availableWorks.map(w=>[w.id,w]));
 const homeSection='interior';
 const catalogRoutes=['interior'];
 const filters=[
@@ -44,7 +46,7 @@ function groupOf(w){
  if(/шкаф|буфет|стеллаж|тумба|комод|витрина|вешалка|журнальница/u.test(k))return 'storage';
  return 'decor';
 }
-const visibleWorks=works.filter(w=>w.type==='interior'||w.type==='sculptures');
+const visibleWorks=availableWorks.filter(w=>w.type==='interior'||w.type==='sculptures');
 const present=new Set(visibleWorks.map(groupOf));
 const picks=['I01','I21','I13','I07','I23','I03'];
 const modelLabel='GPT Image 2.6 Sunburst';
@@ -167,8 +169,7 @@ function catalog(){
   const select=(label,key,items,selected)=>{
     const value=items.find(([v])=>v===selected)?.[1]||items[0][1];
     const visible=`<span class="catalog-value" aria-hidden="true">${esc(value)}</span><svg aria-hidden="true" width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="m3.5 6 4.5 4.5L12.5 6" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-    return `<label class="catalog-field catalog-desktop">${visible}<select aria-label="${esc(label)}" data-catalog-dropdown="${key}">${items.map(([v,name])=>`<option value="${v}" ${v===selected?'selected':''}>${esc(name)}</option>`).join('')}</select></label>
-    <details class="catalog-touch" data-touch-filter="${key}"><summary class="catalog-field" aria-label="${esc(label)}: ${esc(value)}">${visible}</summary><div class="catalog-touch-options" role="group" aria-label="${esc(label)}">${items.map(([v,name])=>`<button type="button" aria-pressed="${v===selected}" data-touch-option="${v}">${esc(name)}</button>`).join('')}</div></details>`;
+    return `<label class="catalog-field">${visible}<select aria-label="${esc(label)}" data-catalog-dropdown="${key}">${items.map(([v,name])=>`<option value="${v}" ${v===selected?'selected':''}>${esc(name)}</option>`).join('')}</select></label>`;
   };
   const controls=`<div class="catalog-filter" role="group" aria-label="Фильтры каталога">${select('Тип','type',options,catalogFilter)}${select('Авторство','author',[['all','Все авторы'],['gpt-image',modelLabel]],authorFilter)}</div>`;
   const search=`<button type="button" class="catalog-search-open" data-cat-search="open" aria-label="Открыть поиск" aria-expanded="${catalogSearchOpen}" aria-controls="catalog-search-form">${searchIcon}</button><form id="catalog-search-form" class="catalog-search" role="search" aria-label="Поиск по каталогу">${searchIcon}<input type="search" id="catalog-search-input" aria-label="Поиск по каталогу" placeholder="Поиск по каталогу" value="${esc(catalogQuery)}" autocomplete="off"><button type="button" class="catalog-search-close" data-cat-search="close" aria-label="Закрыть поиск"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round"><path d="m5 5 10 10M15 5 5 15"/></svg></button></form>`;
@@ -180,7 +181,6 @@ function toggleCatalogSearch(open){
   const toolbar=main.querySelector('.catalog-toolbar');
   const field=main.querySelector('#catalog-search-input');
   if(!toolbar||!field)return;
-  closeTouchFilters();
   catalogSearchOpen=open;
   toolbar.classList.toggle('search-expanded',open);
   const trigger=toolbar.querySelector('.catalog-search-open');
@@ -201,7 +201,7 @@ main.addEventListener('submit',e=>{if(e.target.id==='catalog-search-form')e.prev
 
 function related(w){
   const score=v=>2*Number(v.style===w.style)+Number(v.medium===w.medium);
-  const matches=works.filter(v=>v.id!==w.id&&v.type===w.type)
+  const matches=availableWorks.filter(v=>v.id!==w.id&&v.type===w.type)
     .sort((a,b)=>score(b)-score(a)||Math.abs(a.price-w.price)-Math.abs(b.price-w.price))
     .slice(0,4);
   return matches.length?`<section class="related" aria-labelledby="related-title"><h2 id="related-title">Похожие работы</h2><div class="gallery">${matches.map(workCard).join('')}</div></section>`:'';
@@ -353,50 +353,32 @@ function render(event){
   if(!main.querySelector(".media"))finishLoading();
   document.title=(r.startsWith('work/')&&product?product.title+' · ':'')+'ИИскусство';
 }
-function applyCatalogFilter(key,value,focusSelector){
+const touchLayout=window.matchMedia('(max-width:630px),(pointer:coarse)');
+main.addEventListener('change',e=>{
+  const input=e.target.closest('[data-catalog-dropdown]');
+  if(!input)return;
+  const key=input.dataset.catalogDropdown,value=input.value;
   if(key==='type'&&filters.some(([v])=>v===value))catalogFilter=value;
   else if(key==='author'&&['all','gpt-image'].includes(value))authorFilter=value;
   else return;
+  // Do not replace/refocus the native select while iOS dismisses its picker.
+  if(touchLayout.matches)input.blur();
+  input.closest('.catalog-field').querySelector('.catalog-value').textContent=input.selectedOptions[0].textContent;
   writeFilterUrl();
-  mediaObserver?.disconnect();visibleObserver?.disconnect();
-  observer?.disconnect();observer=null;catalog();
-  if(focusSelector)main.querySelector(focusSelector)?.focus({preventScroll:true});
+  catalogResults();
   msg('Товаров в каталоге: '+current.length);
   lab.signal('filters_apply',{filter:catalogFilter,author_filter:authorFilter});
-}
-main.addEventListener('change',e=>{
-  const input=e.target.closest('[data-catalog-dropdown]');
-  if(input)applyCatalogFilter(input.dataset.catalogDropdown,input.value,`[data-catalog-dropdown="${input.dataset.catalogDropdown}"]`);
 });
-function closeTouchFilters(except=null){
-  for(const menu of main.querySelectorAll('.catalog-touch[open]'))if(menu!==except)menu.open=false;
-}
-document.addEventListener('pointerdown',e=>{
-  main.classList.remove('filter-keyboard');
-  closeTouchFilters(e.target.closest('.catalog-touch'));
-});
+document.addEventListener('pointerdown',()=>main.classList.remove('filter-keyboard'));
 document.addEventListener('keydown',e=>{
   if(e.key==='Tab')main.classList.add('filter-keyboard');
-  if(e.key==='Escape'){
-    if(catalogSearchOpen&&e.target.closest?.('#catalog-search-form')&&window.matchMedia('(max-width:630px),(pointer:coarse)').matches){e.preventDefault();toggleCatalogSearch(false);return;}
-    const menu=main.querySelector('.catalog-touch[open]');
-    if(menu){e.preventDefault();menu.open=false;menu.querySelector('summary').focus({preventScroll:true});}
+  if(e.key==='Escape'&&catalogSearchOpen&&e.target.closest?.('#catalog-search-form')&&touchLayout.matches){
+    e.preventDefault();toggleCatalogSearch(false);
   }
 });
-main.addEventListener('toggle',e=>{
-  if(e.target.matches?.('.catalog-touch[open]'))closeTouchFilters(e.target);
-},true);
 document.addEventListener('click',e=>{
   const search=e.target.closest('[data-cat-search]');
   if(search){toggleCatalogSearch(search.dataset.catSearch==='open');return;}
-  const choice=e.target.closest('[data-touch-option]');
-  if(choice){
-    const menu=choice.closest('.catalog-touch'), key=menu.dataset.touchFilter;
-    menu.open=false;
-    const keyboard=e.detail===0;
-    applyCatalogFilter(key,choice.dataset.touchOption,keyboard?`[data-touch-filter="${key}"] summary`:null);
-    return;
-  }
   const rem=e.target.closest('[data-remove]');if(rem){cart.delete(rem.dataset.remove);sync();basket();watch(main);main.querySelector('h1')?.setAttribute('tabindex','-1');main.querySelector('h1')?.focus();msg('Работа удалена');return;}
   const b=e.target.closest('[data-act]');if(!b)return;
   switch(b.dataset.act){

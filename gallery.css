@@ -230,16 +230,11 @@ header.frame .tools{grid-column:2;justify-self:end}
   .detail .product-image .media{width:min(100%,calc(590px * var(--art-ratio)));margin-inline:0 auto;max-height:none}
 }
 
-.catalog-touch{display:none;position:relative;max-width:100%}
-.catalog-touch summary{cursor:pointer;list-style:none;-webkit-tap-highlight-color:transparent;outline:none}
-.catalog-touch summary::-webkit-details-marker{display:none}
-.catalog-touch[open] summary svg{transform:rotate(180deg)}
-.catalog-touch-options{position:absolute;z-index:10;inset:auto auto auto 0;top:calc(100% - 1px);width:max-content;min-width:145px;max-width:calc(100vw - 118px);max-height:55vh;overflow:auto;background:#fff;border:1px solid #e8e4de;border-radius:6px;box-shadow:0 6px 20px #21170d18;padding:4px}
-.catalog-touch-options button{display:block;width:100%;min-height:44px;text-align:left;border:0;border-radius:3px;padding:8px 11px;background:transparent;color:inherit;font:inherit;font-size:14px;font-weight:400;cursor:pointer;-webkit-tap-highlight-color:transparent;outline:none}
-.catalog-touch-options button[aria-pressed=true]{background:#f2eee9}
-.filter-keyboard .catalog-touch :is(summary,button):focus-visible{outline:2px solid #6b5343;outline-offset:1px}
-@media (max-width:630px),(pointer:coarse){.catalog-desktop{display:none}.catalog-touch{display:block}}
-
+@media (max-width:630px),(pointer:coarse){
+  .catalog-field,.catalog-field select{-webkit-tap-highlight-color:transparent}
+  .catalog-filter .catalog-field:has(select:focus-visible){outline:none}
+  .filter-keyboard .catalog-filter .catalog-field:has(select:focus-visible){outline:2px solid #6b5343;outline-offset:3px}
+}
 .catalog-filter{position:relative;z-index:2}
 
 .catalog-toolbar{position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:12px;margin:6px 0 13px}
