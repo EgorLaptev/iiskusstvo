@@ -63,6 +63,7 @@
       try { window.ym(counter, 'params', {lab3_catalog:{search:{[properties.query_label]:String(properties.result_count)}}}); } catch {}
     } else if (goals.has(name)) {
       const params = {scenario:version};
+      if (name==='scenario_success') params.success_rule='contains_ladder';
       if (name === 'catalog_view' && ['interior', 'sculptures', 'paintings'].includes(properties.section)) params.section = properties.section;
       if (name === 'artwork_open') {
         if (/^[IPS]\d{2,3}$/.test(properties.artwork_id)) params.artwork_id=properties.artwork_id;
@@ -101,9 +102,9 @@
     finish(items,total) {
       if (!enabled || !run || run.finished) return;
       const item = items.length===1 ? items[0] : null;
-      const matching = Boolean(item && item.type==='interior' && item.id==='I27');
+      const target = items.find(row=>row?.type==='interior' && row.id==='I27');
       emit('purchase_demo',{items:items.length,total_rub:total,...(item ? {artwork_id:item.id} : {})});
-      if (matching) emit('scenario_success',{artwork_id:item.id,total_rub:total});
+      if (target) emit('scenario_success',{artwork_id:target.id,total_rub:total});
       run.finished = true;
       persist();
     },
