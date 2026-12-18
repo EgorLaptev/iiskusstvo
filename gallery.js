@@ -49,7 +49,17 @@ const present=new Set(visibleWorks.map(groupOf));
 const picks=['I01','I21','I13','I07','I23','I03'];
 const modelLabel='GPT Image 2.6 Sunburst';
 const authorFilterFor=w=>w.author==='GPT Image'?'gpt-image':'';
-let catalogFilter='all', authorFilter='all';
+const urlFilters=new URLSearchParams(location.search);
+const readType=value=>present.has(value)?value:'all';
+const readAuthor=value=>value==='gpt-image'?value:'all';
+let catalogFilter=readType(urlFilters.get('type')), authorFilter=readAuthor(urlFilters.get('author'));
+function writeFilterUrl(hash=location.hash){
+ const url=new URL(location.href);
+ const set=(key,value)=>{if(value==='all')url.searchParams.delete(key);else url.searchParams.set(key,value);};
+ set('type',catalogFilter);set('author',authorFilter);
+ url.hash=hash;
+ if(url.href!==location.href)history.replaceState(history.state,'',url);
+}
 const key='sobranie.cart.v1', receiptKey='sobranie.receipt.v1';
 let cart=new Set(), section=homeSection, view=homeSection, observer, current=[], shown=0, product=null, receipt=null, pendingRecipient=null;
 let lastCatalog={ paint:0, sculpt:0 };
@@ -130,11 +140,28 @@ function batch(){
   watch(target);shown=Math.min(shown+12,current.length);
   if(shown>=current.length){observer?.disconnect();const b=document.querySelector('#load');if(b)b.hidden=true;}
 }
-function catalog(){
+const searchIcon='<svg aria-hidden="true" width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round"><circle cx="8.5" cy="8.5" r="5.25"/><path d="m12.25 12.25 3.75 3.75"/></svg>';
+let catalogQuery='', catalogSearchOpen=false;
+const searchKey=value=>value.toLocaleLowerCase('ru').replace(/ё/g,'е').trim();
+function catalogResults(){
+  const target=main.querySelector('#gallery');
+  if(!target)return;
+  observer?.disconnect();observer=null;
+  mediaObserver?.disconnect();visibleObserver?.disconnect();
+  const terms=searchKey(catalogQuery).split(/\s+/).filter(Boolean);
   const base=visibleWorks.filter(w=>(catalogFilter==='all'||groupOf(w)===catalogFilter)
-    &&(authorFilter==='all'||authorFilterFor(w)===authorFilter));
+    &&(authorFilter==='all'||authorFilterFor(w)===authorFilter)
+    &&terms.every(term=>searchKey(w.title+' '+w.kind+' '+w.medium).includes(term)));
   const preferred=picks.filter(id=>base.some(w=>w.id===id));
   current=[...preferred.map(id=>byId.get(id)),...base.filter(w=>!preferred.includes(w.id))];
+  target.innerHTML='';
+  main.querySelector('#catalog-empty').hidden=current.length>0;
+  shown=0;
+  if('IntersectionObserver' in window)observer=new IntersectionObserver(list=>{if(list.some(e=>e.isIntersecting))batch();},{rootMargin:'320px'});
+  batch();
+  if(shown<current.length){if(observer)observer.observe(main.querySelector('#more'));else main.querySelector('#load').hidden=false;}
+}
+function catalog(){
   const options=filters.filter(([key])=>key==='all'||present.has(key))
     .map(([key,label])=>[key,key==='all'?'Все типы':label]);
   const select=(label,key,items,selected)=>{
@@ -144,13 +171,34 @@ function catalog(){
     <details class="catalog-touch" data-touch-filter="${key}"><summary class="catalog-field" aria-label="${esc(label)}: ${esc(value)}">${visible}</summary><div class="catalog-touch-options" role="group" aria-label="${esc(label)}">${items.map(([v,name])=>`<button type="button" aria-pressed="${v===selected}" data-touch-option="${v}">${esc(name)}</button>`).join('')}</div></details>`;
   };
   const controls=`<div class="catalog-filter" role="group" aria-label="Фильтры каталога">${select('Тип','type',options,catalogFilter)}${select('Авторство','author',[['all','Все авторы'],['gpt-image',modelLabel]],authorFilter)}</div>`;
-  main.innerHTML=controls+'<div id="gallery" class="gallery"></div><div id="more" aria-hidden="true"></div><button hidden id="load" class="button secondary" data-act="load">Показать ещё</button>';
+  const search=`<button type="button" class="catalog-search-open" data-cat-search="open" aria-label="Открыть поиск" aria-expanded="${catalogSearchOpen}" aria-controls="catalog-search-form">${searchIcon}</button><form id="catalog-search-form" class="catalog-search" role="search" aria-label="Поиск по каталогу">${searchIcon}<input type="search" id="catalog-search-input" aria-label="Поиск по каталогу" placeholder="Поиск по каталогу" value="${esc(catalogQuery)}" autocomplete="off"><button type="button" class="catalog-search-close" data-cat-search="close" aria-label="Закрыть поиск"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round"><path d="m5 5 10 10M15 5 5 15"/></svg></button></form>`;
+  main.innerHTML=`<div class="catalog-toolbar${catalogSearchOpen?' search-expanded':''}">${controls}${search}</div>`+'<div id="gallery" class="gallery"></div><p id="catalog-empty" class="empty-note" hidden>Ничего не найдено</p><div id="more" aria-hidden="true"></div><button hidden id="load" class="button secondary" data-act="load">Показать ещё</button>';
   if(section===homeSection)main.insertAdjacentHTML('afterbegin','<section class="lab" aria-label="Пользовательское задание"><strong>Пользовательское задание</strong><p>Представьте, что вам нужно зеркало для дома. Найдите на сайте одно зеркало, которое вам нравится, и оформите учебный заказ. Платить ничего не нужно.</p></section>');
-  shown=0;
-  if('IntersectionObserver' in window)observer=new IntersectionObserver(list=>{if(list.some(e=>e.isIntersecting))batch();},{rootMargin:'320px'});
-  batch();
-  if(shown<current.length){if(observer)observer.observe(document.querySelector('#more'));else document.querySelector('#load').hidden=false;}
+  catalogResults();
 }
+function toggleCatalogSearch(open){
+  const toolbar=main.querySelector('.catalog-toolbar');
+  const field=main.querySelector('#catalog-search-input');
+  if(!toolbar||!field)return;
+  closeTouchFilters();
+  catalogSearchOpen=open;
+  toolbar.classList.toggle('search-expanded',open);
+  const trigger=toolbar.querySelector('.catalog-search-open');
+  trigger.setAttribute('aria-expanded',String(open));
+  if(open)field.focus({preventScroll:true});
+  else{
+    if(catalogQuery){catalogQuery='';field.value='';catalogResults();}
+    trigger.focus({preventScroll:true});
+  }
+}
+main.addEventListener('input',e=>{
+  if(e.target.id!=='catalog-search-input')return;
+  catalogQuery=e.target.value;
+  catalogResults();
+  msg('Товаров в каталоге: '+current.length);
+});
+main.addEventListener('submit',e=>{if(e.target.id==='catalog-search-form')e.preventDefault();});
+
 function related(w){
   const score=v=>2*Number(v.style===w.style)+Number(v.medium===w.medium);
   const matches=works.filter(v=>v.id!==w.id&&v.type===w.type)
@@ -279,7 +327,7 @@ function confirm(){
 }
 function render(event){
   const legacySculptures=location.hash==='#sculptures';
-  if(legacySculptures){catalogFilter='sculptures';history.replaceState(history.state,'','#interior');}
+  if(legacySculptures){catalogFilter='sculptures';writeFilterUrl('#interior');}
   const r=route();
   if(nextWork&&nextWork===location.hash)history.replaceState({...history.state,galleryBack:true},"");
   nextWork="";
@@ -309,6 +357,7 @@ function applyCatalogFilter(key,value,focusSelector){
   if(key==='type'&&filters.some(([v])=>v===value))catalogFilter=value;
   else if(key==='author'&&['all','gpt-image'].includes(value))authorFilter=value;
   else return;
+  writeFilterUrl();
   mediaObserver?.disconnect();visibleObserver?.disconnect();
   observer?.disconnect();observer=null;catalog();
   if(focusSelector)main.querySelector(focusSelector)?.focus({preventScroll:true});
@@ -329,6 +378,7 @@ document.addEventListener('pointerdown',e=>{
 document.addEventListener('keydown',e=>{
   if(e.key==='Tab')main.classList.add('filter-keyboard');
   if(e.key==='Escape'){
+    if(catalogSearchOpen&&e.target.closest?.('#catalog-search-form')&&window.matchMedia('(max-width:630px),(pointer:coarse)').matches){e.preventDefault();toggleCatalogSearch(false);return;}
     const menu=main.querySelector('.catalog-touch[open]');
     if(menu){e.preventDefault();menu.open=false;menu.querySelector('summary').focus({preventScroll:true});}
   }
@@ -337,6 +387,8 @@ main.addEventListener('toggle',e=>{
   if(e.target.matches?.('.catalog-touch[open]'))closeTouchFilters(e.target);
 },true);
 document.addEventListener('click',e=>{
+  const search=e.target.closest('[data-cat-search]');
+  if(search){toggleCatalogSearch(search.dataset.catSearch==='open');return;}
   const choice=e.target.closest('[data-touch-option]');
   if(choice){
     const menu=choice.closest('.catalog-touch'), key=menu.dataset.touchFilter;
