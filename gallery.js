@@ -25,7 +25,7 @@ for(const [index,w] of works.entries()){
   if(qualifying[w.id])[w.w,w.h,w.price]=qualifying[w.id];
   if(w.type==='sculptures')w.d=9+i%22;
 }
-const hiddenWorks=new Set(['S04','S07','S09']);
+const hiddenWorks=new Set(["S04", "S07", "S09", "S06", "S10", "S17", "S18"]);
 const availableWorks=works.filter(w=>!hiddenWorks.has(w.id));
 const byId=new Map(availableWorks.map(w=>[w.id,w]));
 const homeSection='interior';
