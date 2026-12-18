@@ -32,8 +32,8 @@
       url: reportUrl.href
     });
   }
-  const key = 'sobranie.lab3-mirror.attempt.v1';
-  const version = 'lab3-mirror-v1';
+  const key = 'sobranie.lab3-ladder.attempt.v1';
+  const version = 'lab3-ladder-v1';
   const builtIn = new Set(['catalog_view', 'filters_apply', 'artwork_open', 'cart_add', 'cart_check', 'checkout_start']);
   let run = null;
   if (enabled) {
@@ -54,9 +54,9 @@
     });
     persist();
     if (metrica && goals.has(name)) {
-      const section = name === 'catalog_view' && ['interior', 'sculptures', 'paintings'].includes(properties.section)
-        ? {section: properties.section} : undefined;
-      try { window.ym(counter, 'reachGoal', goals.get(name), section); } catch {}
+      const params = {scenario:version};
+      if (name === 'catalog_view' && ['interior', 'sculptures', 'paintings'].includes(properties.section)) params.section = properties.section;
+      try { window.ym(counter, 'reachGoal', goals.get(name), params); } catch {}
     }
   }
   const id = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2,'0')).join('');
@@ -75,7 +75,7 @@
     finish(items,total) {
       if (!enabled || !run || run.finished) return;
       const item = items.length===1 ? items[0] : null;
-      const matching = Boolean(item && item.type==='interior' && typeof item.kind === 'string' && /(?:^|\s)зеркало(?:$|\s)/iu.test(item.kind));
+      const matching = Boolean(item && item.type==='interior' && item.id==='I27');
       emit('purchase_demo',{items:items.length,total_rub:total,...(item ? {artwork_id:item.id} : {})});
       if (matching) emit('scenario_success',{artwork_id:item.id,total_rub:total});
       run.finished = true;
