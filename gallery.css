@@ -255,3 +255,11 @@ header.frame .tools{grid-column:2;justify-self:end}
   .catalog-search-close{display:grid;margin-right:-5px}
   .catalog-search input{font-size:16px}
 }
+
+.checkout-submit{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px}
+.checkout-submit:disabled{opacity:1;cursor:progress}
+.checkout-spinner{width:1em;height:1em;box-sizing:border-box;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:checkout-spin .7s linear infinite}
+@keyframes checkout-spin{to{transform:rotate(360deg)}}
+.receipt-actions{display:flex;flex-wrap:wrap;gap:12px}
+@media(max-width:630px){.receipt-actions{flex-direction:column;align-items:stretch}.receipt-actions .button{width:100%;text-align:center;box-sizing:border-box}}
+@media(prefers-reduced-motion:reduce){.checkout-spinner{animation:none}}

@@ -287,7 +287,8 @@ function checkout(){
         <div class="order-meta"><h2>Ваш заказ</h2><a href="#cart">Изменить</a></div>
         <ul aria-label="Выбранные работы">${rows}</ul>
         <p class="order-total">Итого <strong>${money(total())}</strong></p>
-        <button type="submit" class="button">Завершить без оплаты</button>
+        <button type="submit" class="button checkout-submit"><span class="checkout-spinner" aria-hidden="true" hidden></span><span data-submit-label>Завершить без оплаты</span></button>
+        <p class="sr" role="status" data-checkout-status></p>
         <p class="small">Это учебная покупка. Оплаты и реальной отправки не будет.</p>
       </aside>
     </form>
@@ -322,7 +323,10 @@ function confirm(){
       ${method==='Доставка' && recipient?.address?row('Адрес доставки',esc(recipient.address)):''}
       ${localTime?row('Дата и время',localTime):''}
     </dl>`:''}
-    <a class="button" href="#${catalog}">Продолжить просмотр</a>
+    <div class="receipt-actions">
+      <a class="button" href="#${catalog}">Продолжить просмотр</a>
+      <a class="button secondary" href="https://www.youtube.com/watch?v=dQw4w9WgXcQ" target="_blank" rel="noopener noreferrer">Скачать чек</a>
+    </div>
   </section>`;
 }
 function render(event){
@@ -423,7 +427,7 @@ main.addEventListener('submit', event => {
   const form = event.target;
   if (form.id !== 'checkout-form') return;
   event.preventDefault();
-  if (view !== 'checkout' || !cart.size) return;
+  if (view !== 'checkout' || !cart.size || form.dataset.submitting) return;
   const name = form.elements.namedItem('name');
   if (!name.value.trim()) {
     name.setCustomValidity('Укажите имя.');
@@ -437,22 +441,31 @@ main.addEventListener('submit', event => {
     address.reportValidity();
     return;
   }
-  const ordered=items();
-  pendingRecipient={name:name.value.trim(), address:fulfillment==='delivery'?address.value.trim():''};
-  form.reset();
+  const ordered=items(), amount=total();
+  const recipient={name:name.value.trim(), address:fulfillment==='delivery'?address.value.trim():''};
+  form.dataset.submitting='true';
+  form.querySelector('[data-submit-label]').textContent='Оформляем покупку…';
+  form.querySelector('.checkout-spinner').hidden=false;
+  form.querySelector('[data-checkout-status]').textContent='Оформляем покупку…';
+  for (const control of form.elements) control.disabled=true;
   msg('');
-  receipt={
-    n:ordered.length,
-    items:ordered.map(({title,price})=>({title,price})),
-    total:total(),
-    fulfillment,
-    completedAt:Date.now()
-  };
-  try { sessionStorage.setItem(receiptKey, JSON.stringify(receipt)); } catch {}
-  lab.finish(ordered, receipt.total);
-  cart.clear();
-  sync();
-  go('done');
+  window.setTimeout(()=>{
+    if (!form.isConnected || view!=='checkout' || route()!=='checkout') return;
+    pendingRecipient=recipient;
+    form.reset();
+    receipt={
+      n:ordered.length,
+      items:ordered.map(({title,price})=>({title,price})),
+      total:amount,
+      fulfillment,
+      completedAt:Date.now()
+    };
+    try { sessionStorage.setItem(receiptKey, JSON.stringify(receipt)); } catch {}
+    lab.finish(ordered, receipt.total);
+    cart.clear();
+    sync();
+    go('done');
+  }, 1000);
 });
 window.addEventListener('hashchange',render);
 if(!lab.started())lab.start();
