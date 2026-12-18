@@ -41,12 +41,8 @@ for(const [index,w] of works.entries()){
   if(w.type==='sculptures')w.d=9+i%22;
 }
 const byId=new Map(works.map(w=>[w.id,w]));
-const homeSection=lab.enabled?'paintings':'interior';
-const catalogRoutes=lab.enabled?['paintings','interior','sculptures']:['interior','sculptures'];
-if(lab.enabled){
-  document.querySelector('.brand').href='#paintings';
-  catalogNav.insertAdjacentHTML('afterbegin','<a href="#paintings">Картины</a>');
-}
+const homeSection='interior';
+const catalogRoutes=['interior','sculptures'];
 const picks={interior:['I01','I21','I13','I07','I23','I03'],paintings:['P02','P21','P03','P11','P04','P08'],sculptures:['S06','S17','S09','S11','S16']};
 const key='sobranie.cart.v1', receiptKey='sobranie.receipt.v1';
 let cart=new Set(), section=homeSection, view=homeSection, observer, current=[], shown=0, product=null, receipt=null, pendingRecipient=null;
@@ -57,7 +53,7 @@ const items=()=>[...cart].map(id=>byId.get(id));
 const total=()=>items().reduce((n,w)=>n+w.price,0);
 const route=()=>{
   const hash=location.hash.slice(1);
-  return !hash||(!lab.enabled&&hash==='paintings')?homeSection:hash;
+  return !hash||hash==='paintings'?homeSection:hash;
 };
 function go(s){if(route()===s)render();else location.hash=s;}
 try{receipt=JSON.parse(sessionStorage.getItem(receiptKey)||'null');}catch{}
@@ -134,7 +130,7 @@ function catalog(){
   const pref=picks[section], base=works.filter(w=>w.type===section);
   current=[...pref.map(id=>byId.get(id)).filter(Boolean),...base.filter(w=>!pref.includes(w.id))];
   main.innerHTML='<div id="gallery" class="gallery"></div><div id="more" aria-hidden="true"></div><button hidden id="load" class="button secondary" data-act="load">Показать ещё</button>';
-  if(lab.enabled&&!lab.started())main.insertAdjacentHTML('afterbegin','<section class="lab"><strong>Учебная сессия ЛР‑3</strong><p>Найдите одну картину шириной не более 40 см за не более 9 000 ₽. Завершите учебную покупку без оплаты.</p><button class="button" data-act="start">Начать задание</button></section>');
+  if(section===homeSection)main.insertAdjacentHTML('afterbegin','<section class="lab" aria-label="Учебное задание"><strong>Учебная сессия ЛР‑3</strong><p>Представьте, что вам нужно зеркало для дома. Найдите на сайте одно зеркало, которое вам нравится, и оформите учебный заказ. Платить ничего не нужно.</p></section>');
   shown=0;
   if('IntersectionObserver' in window)observer=new IntersectionObserver(list=>{if(list.some(e=>e.isIntersecting))batch();},{rootMargin:'320px'});
   batch();
@@ -310,7 +306,6 @@ document.addEventListener('click',e=>{
       break;
     }
     case 'load':batch();break;
-    case 'start':lab.start();cart.clear();sync();lab.signal('catalog_view',{section});observer?.disconnect();observer=null;catalog();main.focus();break;
   }
 });
 main.addEventListener('change', event => {
@@ -370,5 +365,6 @@ main.addEventListener('submit', event => {
   go('done');
 });
 window.addEventListener('hashchange',render);
+if(!lab.started())lab.start();
 sync();render();
 })();

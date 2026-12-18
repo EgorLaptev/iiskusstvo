@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  const enabled = new URLSearchParams(location.search).get('lab') === '1';
+  const enabled = true; // The task starts on the public landing page; no special study URL.
   // Production visits are counted; manual QA can explicitly opt out.
   const prod = (location.hostname === 'egorlaptev.github.io' && location.pathname.startsWith('/iiskusstvo/'))
     || location.hostname === 'sobranie-gallery-lab.largeoatmeal8.chatgpt.site';
@@ -27,9 +27,8 @@
       url: location.origin + location.pathname
     });
   }
-  const key = 'sobranie.qa.attempt.v1';
-  const version = 'lab3-v1';
-  const limitMs = 300000;
+  const key = 'sobranie.lab3-mirror.attempt.v1';
+  const version = 'lab3-mirror-v1';
   const builtIn = new Set(['catalog_view', 'filters_apply', 'artwork_open', 'cart_add', 'cart_check', 'checkout_start']);
   let run = null;
   if (enabled) {
@@ -57,11 +56,11 @@
   }
   const id = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2,'0')).join('');
   const attempt = {
-    enabled, limitMs,
+    enabled,
     active: () => Boolean(run && !run.finished),
     started: () => Boolean(run),
     start() {
-      if (!enabled) return;
+      if (!enabled || run) return;
       run = {version,id:id(),startedAt:Date.now(),finished:false,events:[]};
       emit('scenario_start');
     },
@@ -71,15 +70,15 @@
     finish(items,total) {
       if (!enabled || !run || run.finished) return;
       const item = items.length===1 ? items[0] : null;
-      const matching = Boolean(item && item.type==='paintings' && Number.isFinite(item.w) && item.w<=40 && total<=9000);
+      const matching = Boolean(item && item.type==='interior' && typeof item.kind === 'string' && /(?:^|\s)зеркало(?:$|\s)/iu.test(item.kind));
       emit('purchase_demo',{items:items.length,total_rub:total,...(item ? {artwork_id:item.id} : {})});
-      if (matching && elapsed()<=limitMs) emit('scenario_success',{artwork_id:item.id,total_rub:total});
+      if (matching) emit('scenario_success',{artwork_id:item.id,total_rub:total});
       run.finished = true;
       persist();
     },
     snapshot() {
       if (!enabled || !run) return null;
-      return JSON.parse(JSON.stringify({version,limit_ms:limitMs,attempt_id:run.id,finished:run.finished,events:run.events}));
+      return JSON.parse(JSON.stringify({version,attempt_id:run.id,finished:run.finished,events:run.events}));
     }
   };
   window.sobranieLab = Object.freeze(attempt);
