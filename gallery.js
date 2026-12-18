@@ -137,10 +137,13 @@ function catalog(){
   current=[...preferred.map(id=>byId.get(id)),...base.filter(w=>!preferred.includes(w.id))];
   const options=filters.filter(([key])=>key==='all'||present.has(key))
     .map(([key,label])=>[key,key==='all'?'Все типы':label]);
-  const select=(label,key,items,selected)=>`<label class="catalog-field"><span>${label}</span><select data-catalog-dropdown="${key}">${items.map(([value,name])=>`<option value="${value}" ${value===selected?'selected':''}>${esc(name)}</option>`).join('')}</select></label>`;
+  const select=(label,key,items,selected)=>{
+    const value=items.find(([v])=>v===selected)?.[1]||items[0][1];
+    return `<label class="catalog-field"><span class="catalog-value" aria-hidden="true">${esc(value)}</span><svg aria-hidden="true" width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="m3.5 6 4.5 4.5L12.5 6" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg><select aria-label="${esc(label)}" data-catalog-dropdown="${key}">${items.map(([v,name])=>`<option value="${v}" ${v===selected?'selected':''}>${esc(name)}</option>`).join('')}</select></label>`;
+  };
   const controls=`<div class="catalog-filter" role="group" aria-label="Фильтры каталога">${select('Тип','type',options,catalogFilter)}${select('Авторство','author',[['all','Все авторы'],['gpt-image',modelLabel]],authorFilter)}</div>`;
   main.innerHTML=controls+'<div id="gallery" class="gallery"></div><div id="more" aria-hidden="true"></div><button hidden id="load" class="button secondary" data-act="load">Показать ещё</button>';
-  if(section===homeSection)main.insertAdjacentHTML('afterbegin','<section class="lab" aria-label="Учебное задание"><strong>Учебная сессия ЛР‑3</strong><p>Представьте, что вам нужно зеркало для дома. Найдите на сайте одно зеркало, которое вам нравится, и оформите учебный заказ. Платить ничего не нужно.</p></section>');
+  if(section===homeSection)main.insertAdjacentHTML('afterbegin','<section class="lab" aria-label="Пользовательское задание"><strong>Пользовательское задание</strong><p>Представьте, что вам нужно зеркало для дома. Найдите на сайте одно зеркало, которое вам нравится, и оформите учебный заказ. Платить ничего не нужно.</p></section>');
   shown=0;
   if('IntersectionObserver' in window)observer=new IntersectionObserver(list=>{if(list.some(e=>e.isIntersecting))batch();},{rootMargin:'320px'});
   batch();
